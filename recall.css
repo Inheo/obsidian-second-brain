@@ -1,0 +1,93 @@
+/* Reflections and the local weekly review */
+:is(.rc-card,.rc-modal,.rc-week){
+  --rc-tone:var(--text-accent);
+  --rc-rule:var(--background-modifier-border);
+  color:var(--text-normal);font-size:var(--font-ui-medium);line-height:1.45;overflow-wrap:anywhere;min-width:0;
+}
+:is(.rc-card,.rc-modal,.rc-week) *{min-width:0;box-sizing:border-box}
+.rc-card{
+  --rc-tone:color-mix(in srgb,#c76636 85%,var(--text-normal));
+  --rc-rule:color-mix(in srgb,var(--rc-tone) 20%,var(--background-modifier-border));
+  background:linear-gradient(137deg,color-mix(in srgb,#e48b48 11%,var(--background-primary)),color-mix(in srgb,#d7816e 5%,var(--background-primary)));
+  border:1px solid var(--rc-rule);border-radius:16px;padding:16px 18px;
+  display:flex;flex-direction:column;gap:11px;container-type:inline-size
+}
+.theme-dark .rc-card{--rc-tone:#f2a978}
+.rc-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.rc-icon{display:inline-flex;flex:none;--icon-size:15px;align-items:center;line-height:1}
+:is(.rc-card,.rc-modal,.rc-week) button.rc-btn{
+  margin:0;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:auto;min-height:26px;
+  border:1px solid transparent;color:var(--text-muted);box-shadow:none;background:transparent;
+  padding:4px 7px;font-size:var(--font-ui-small);line-height:1.35;max-width:100%;
+  white-space:normal;overflow-wrap:anywhere;cursor:pointer;border-radius:8px
+}
+:is(.rc-card,.rc-modal,.rc-week) button.rc-btn:is(.rc-next,.rc-accent){color:var(--rc-tone);font-weight:550}
+:is(.rc-card,.rc-modal,.rc-week) button.rc-btn.rc-pill{
+  color:var(--text-normal);background:color-mix(in srgb,var(--background-primary) 62%,transparent);
+  border-color:var(--rc-rule);padding:6px 9px
+}
+:is(.rc-card,.rc-modal,.rc-week) button.rc-btn:is(.rc-line,.rc-origin){
+  color:var(--text-normal);justify-content:flex-start;text-align:left;padding:2px 0;min-height:0;
+  font-size:var(--font-ui-medium)
+}
+.rc-card button.rc-btn.rc-origin{
+  color:var(--rc-tone);font-weight:500;max-width:100%;font-size:var(--font-ui-small);
+}
+.rc-card button.rc-btn.rc-origin span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(.rc-card,.rc-modal,.rc-week) button.rc-btn:enabled:hover{
+  background:color-mix(in srgb,var(--rc-tone) 11%,transparent);color:var(--text-normal)
+}
+:is(.rc-card,.rc-modal,.rc-week) button.rc-btn:is(.rc-line,.rc-origin):hover{
+  text-decoration:underline;text-underline-offset:2px;background:transparent;color:var(--rc-tone)
+}
+:is(.rc-card,.rc-modal,.rc-week) button.rc-btn:disabled{opacity:.42;cursor:default}
+:is(.rc-modal,.rc-week) button.rc-btn.rc-primary{
+  color:var(--text-on-accent);background:var(--interactive-accent);padding:8px 13px;font-weight:550
+}
+:is(.rc-modal,.rc-week) button.rc-btn.rc-primary:hover{background:var(--interactive-accent-hover);color:var(--text-on-accent)}
+:is(.rc-card,.rc-modal,.rc-week) :is(button,input,textarea):focus-visible{outline:2px solid var(--interactive-accent);outline-offset:1px}
+.rc-head>.rc-icon{--icon-size:17px;color:var(--rc-tone)}
+.rc-title{font-size:var(--font-ui-medium);letter-spacing:-.01em;line-height:1.35;font-weight:620}
+.rc-head{gap:6px}
+.rc-card button.rc-btn.rc-next{margin-left:auto}
+.rc-card .rc-info{gap:4px;color:var(--text-muted);font-size:var(--font-ui-small)}
+.rc-card .rc-copy{
+  font-family:Georgia,"Times New Roman",serif;font-size:clamp(17px,4.2cqw,20px);line-height:1.37;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;letter-spacing:-.01em;
+}
+.rc-card .rc-links{margin:auto 0 0 -7px}
+.rc-card button.rc-btn.rc-accent{background:color-mix(in srgb,var(--rc-tone) 10%,transparent)}
+.rc-card .rc-answers{gap:6px;border-top:1px solid var(--rc-rule);padding-top:11px}
+@container(max-width:415px){
+  .rc-card .rc-answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rc-card button.rc-btn.rc-pill{padding-inline:3px;height:100%}
+}
+.rc-modal{display:flex;flex-direction:column;gap:11px;overflow:auto}
+.rc-modal .rc-comment{width:100%;min-height:106px;flex:none;resize:vertical;padding:10px;font-size:var(--font-ui-medium)}
+.rc-modal .rc-fragment{overflow:auto;max-height:24vh;flex:none;border-left:3px solid var(--rc-rule);padding-left:12px}
+.rc-modal .rc-error{color:var(--text-error)}
+.rc-modal .rc-error:empty{display:none}
+.rc-modal .rc-end{justify-content:flex-end}
+.rc-week{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;container-type:inline-size}
+.rc-week .rc-week-bar{justify-content:space-between;gap:10px}
+.rc-week .rc-date{font-size:clamp(17px,2.4cqw,24px);font-weight:620;letter-spacing:-.02em}
+.rc-week .rc-date-input{width:auto;height:31px;border-radius:8px;font-size:var(--font-ui-small)}
+.rc-week .rc-columns,.rc-week .rc-metrics{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.rc-week .rc-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rc-week .rc-column,.rc-week .rc-section{display:flex;flex-direction:column;gap:12px}
+.rc-week .rc-section,.rc-week .rc-metric{border:1px solid var(--rc-rule);border-radius:14px;padding:15px;background:var(--background-primary)}
+.rc-week .rc-metric{background:color-mix(in srgb,var(--rc-tone) 6%,var(--background-primary))}
+.rc-week .rc-metric .rc-icon{color:var(--rc-tone);--icon-size:18px}
+.rc-week .rc-metric strong{font-size:22px;font-weight:620;font-variant-numeric:tabular-nums}
+.rc-week .rc-metric:nth-child(2){--rc-tone:var(--color-blue)}
+.rc-week .rc-metric:nth-child(3){--rc-tone:var(--color-green)}
+.rc-week .rc-metric:nth-child(4){--rc-tone:var(--color-orange)}
+.rc-week .rc-more summary{cursor:pointer;color:var(--text-accent);font-size:var(--font-ui-small)}
+.rc-label{font-size:var(--font-ui-small);line-height:1.45;color:var(--text-muted)}
+.rc-event{padding:9px 0 0;border-top:1px solid var(--rc-rule)}
+.rc-week .rc-section>button.rc-btn{align-self:flex-start}
+@container(max-width:590px){
+  .rc-week .rc-columns{grid-template-columns:minmax(0,1fr)}
+  .rc-week .rc-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .rc-week .rc-metric{padding:11px}
+}

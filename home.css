@@ -1,0 +1,143 @@
+/* Home is also available inline, inside an ordinary Markdown note. */
+.hm-root{
+  --hm-ink:var(--text-normal);--hm-muted:var(--text-muted);--hm-paper:var(--background-primary);
+  --hm-hue:color-mix(in srgb,#6955c6 83%,var(--hm-ink));
+  --hm-line:color-mix(in srgb,var(--background-modifier-border) 84%,var(--hm-hue) 16%);
+  --hm-soft:color-mix(in srgb,var(--hm-hue) 7%,var(--hm-paper));
+  color:var(--hm-ink);font:var(--font-ui-medium)/1.44 var(--font-interface);container-type:inline-size
+}
+.theme-dark .hm-root{--hm-hue:#b4a0ff}
+.hm-root *{box-sizing:border-box;min-width:0}
+.hm-root [hidden],.hm-root .hm-icon:empty{display:none!important}
+.hm-root.view-content{padding:0!important;overflow-y:auto;scrollbar-width:thin;background:linear-gradient(173deg,var(--hm-soft),var(--hm-paper) 285px)}
+.hm-page{max-width:1230px;padding:26px clamp(18px,3.8cqw,52px) 36px;margin:auto}
+.hm-inline .hm-page{padding:0 2px 9px}
+.hm-root .hm-welcome{max-width:570px;padding-top:clamp(22px,6vh,74px)}
+.hm-root .hm-welcome .hm-card{margin-top:18px;padding:20px;align-items:flex-start}
+.hm-root .hm-welcome [role=status]:empty{display:none}
+.hm-root .hm-welcome .hm-info{line-height:1.55}
+.hm-root .hm-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hm-root button.hm-btn.hm-end{margin-inline-start:auto}
+.hm-root .hm-grow{flex:1}
+.hm-root .hm-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:1;--icon-size:16px}
+.hm-root .hm-icon svg{color:inherit;stroke-width:1.75}
+.hm-root button.hm-btn{
+  margin:0;padding:7px 10px;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.4;
+  white-space:normal;overflow-wrap:anywhere;max-width:100%;height:auto;min-height:26px;cursor:pointer;box-shadow:none;
+  font-size:var(--font-ui-medium);font-family:var(--font-interface);font-weight:500;letter-spacing:normal;
+  color:var(--hm-ink);background:transparent;border:0;border-radius:8px;text-align:left;transition:background .12s,color .12s
+}
+.hm-root button.hm-btn:hover{color:var(--hm-hue);background:var(--hm-soft)}
+.hm-root button.hm-btn:focus-visible{outline:2px solid var(--hm-hue);outline-offset:1px}
+.hm-root button.hm-link{color:var(--hm-muted);font-size:var(--font-ui-small);padding:5px 8px}
+.hm-root .hm-link .hm-icon{--icon-size:15px}
+.hm-root button.hm-accent{color:#fff;background:#6653c6;box-shadow:0 2px 4px #3525681c;font-weight:550;padding:9px 14px}
+.hm-root button.hm-accent:hover{background:#5542b8;color:#fff}
+.hm-root .hm-top{gap:7px}
+.hm-root .hm-date{color:var(--hm-hue);font-size:var(--font-ui-small);font-weight:550;letter-spacing:.15px}
+.hm-root h1.hm-title{font:680 clamp(26px,3.1cqw,34px)/1.25 var(--font-interface);letter-spacing:-.9px;color:var(--hm-ink);margin:3px 0 0}
+.hm-root .hm-top .hm-link{font-size:var(--font-ui-medium);padding:8px 10px}
+.hm-root .hm-top button[aria-pressed=true]{color:var(--hm-hue);background:var(--hm-soft)}
+.hm-root .hm-top .hm-kanban{border:1px solid var(--hm-line);background:var(--hm-paper);color:var(--hm-ink);padding:8px 14px;border-radius:10px}
+.hm-root .hm-nav{margin:21px 0 18px;gap:8px;flex-wrap:nowrap;overflow-x:auto;border-bottom:1px solid var(--hm-line);scrollbar-width:thin}
+.hm-root .hm-nav .hm-link{flex:none;padding:9px 14px 11px;font-size:var(--font-ui-medium);border-radius:8px 8px 0 0;border-bottom:2px solid transparent}
+.hm-root .hm-nav .hm-link[aria-pressed=true]{border-bottom-color:var(--hm-hue);color:var(--hm-hue);font-weight:600}
+.hm-root .hm-main{display:grid;grid-template-columns:100%;gap:16px}
+.hm-root .hm-capture{border:1px solid color-mix(in srgb,var(--hm-hue) 32%,var(--hm-line));background:var(--hm-paper);border-radius:16px;box-shadow:0 3px 12px #5037910a;padding:12px 14px 9px}
+.hm-root .hm-capture:focus-within{border-color:var(--hm-hue);box-shadow:0 0 0 3px var(--hm-soft)}
+.hm-root .hm-sunday{padding:10px 15px;border-radius:12px;background:var(--hm-soft);color:var(--hm-hue)}
+.hm-root form.hm-entry{margin:0;gap:9px;flex-wrap:nowrap}
+.hm-entry>.hm-icon{--icon-size:21px;color:var(--hm-hue);margin-left:5px}
+.hm-root .hm-entry input[type=text]{min-width:0;flex:1;padding:4px 5px;height:36px;font-size:16px;box-shadow:none;background:transparent;color:var(--hm-ink);border:0;outline:none}
+.hm-root .hm-entry input::placeholder{color:var(--hm-muted)}
+.hm-root .hm-bar{gap:5px;margin-top:8px;padding-top:7px;border-top:1px solid var(--background-modifier-border)}
+.hm-root .hm-bar .hm-link:first-child{color:var(--hm-hue)}
+.hm-root .hm-auto{color:var(--hm-hue);font-size:var(--font-ui-small);padding:6px;overflow-wrap:anywhere}
+.hm-grid,.hm-cards{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:16px;align-items:start}
+.hm-col,.hm-card,.hm-links{display:flex;flex-direction:column;gap:15px}
+.hm-root .hm-card{gap:10px;background:var(--hm-paper);border:1px solid var(--background-modifier-border);border-radius:16px;padding:15px 18px;box-shadow:0 1px 3px #20154106}
+.hm-root .hm-head{flex-wrap:nowrap;gap:9px}
+.hm-root .hm-head>.hm-icon{color:var(--hm-hue);--icon-size:18px}
+.hm-root .hm-head .hm-end{flex-shrink:0;flex-direction:row-reverse;padding-right:2px}
+.hm-root h3.hm-label,.hm-root h2.hm-sub{color:var(--hm-ink);font:610 16px/1.35 var(--font-interface);letter-spacing:-.26px;margin:0;padding:0;overflow-wrap:anywhere}
+.hm-root h2.hm-sub{font-size:21px}
+.hm-root :is(.hm-info,.hm-doc small,.hm-job small,.hm-small,.hm-tags,.hm-new){font-size:var(--font-ui-small);color:var(--hm-muted);overflow-wrap:anywhere}
+.hm-root .hm-new{color:var(--hm-hue)}
+.hm-root :is(.hm-doc,.hm-job,.hm-word,.hm-book){flex-wrap:nowrap;gap:7px}
+.hm-root .hm-doc+.hm-doc{border-top:1px solid var(--background-modifier-border);padding-top:7px}
+.hm-root button.hm-text{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:start;gap:3px;padding:3px 0;font-weight:500;line-height:1.32;width:100%}
+.hm-root button.hm-text:hover,.hm-root button.hm-book-title:hover{color:var(--hm-hue);background:transparent}
+.hm-root button.hm-text small{font-weight:400}
+.hm-root .hm-doc .hm-link,.hm-root .hm-job .hm-link{flex:none}
+.hm-root .hm-job .hm-danger{color:var(--color-red)}
+.hm-root button.hm-btn.hm-origin{background:var(--hm-soft);color:var(--hm-hue);justify-content:flex-start;padding:10px 12px;width:100%}
+.hm-root .hm-card>.hm-link{align-self:flex-start;padding-inline-start:0;color:var(--hm-hue)}
+.hm-root .hm-word>.hm-icon{color:var(--color-green)}
+.hm-root .hm-book{gap:17px}
+.hm-root button.hm-cover{
+  --cover:#2c635e;display:flex;flex:none;flex-direction:column;justify-content:space-between;align-items:center;position:relative;
+  border-radius:3px 7px 7px 3px;width:83px;height:115px;padding:15px 7px 12px 11px;color:#ffefc2;
+  background:linear-gradient(90deg,#1d32352e,#ffffff16 5%,#0002 8%,transparent 10%),linear-gradient(142deg,var(--cover),#173a41);
+  box-shadow:inset 4px 0 0 #0001,0 3px 5px #17112c20;overflow:hidden;font:600 12px/1.15 Georgia,serif;text-align:center
+}
+.hm-root button.hm-cover:has(img){padding:0}
+.hm-root .hm-cover img{width:100%;height:100%;object-fit:cover}
+.hm-root button.hm-cover:hover{background-color:var(--cover);color:#fff0ca;filter:brightness(1.06)}
+.hm-root .hm-cover .hm-icon{--icon-size:21px}
+.hm-root button.hm-book-title{padding:0;margin:0 0 4px;font-weight:600;font-size:16px;justify-content:flex-start}
+.hm-root .hm-small{margin-top:7px}
+.hm-root .hm-small button:first-child{padding-left:0;color:var(--hm-hue)}
+.hm-root progress{height:5px;flex:1;accent-color:var(--hm-hue)}
+.hm-root .hm-number{font:620 26px/1.25 var(--font-interface);color:var(--hm-hue);padding-right:3px}
+.hm-root button.hm-pill{padding:5px 10px;background:var(--hm-soft);color:var(--hm-hue);border-radius:12px;font-size:var(--font-ui-small)}
+.hm-root button.hm-pill:hover{background:var(--background-modifier-active-hover)}
+.hm-root .hm-tags{margin-top:4px;gap:6px}
+.hm-root .hm-tags>span{padding-right:5px}
+.hm-root .hm-foot{border-top:1px solid var(--hm-line);padding-top:14px}
+.hm-root .hm-compare summary{cursor:pointer;color:var(--hm-hue);font-weight:550}
+.hm-root .hm-compare .hm-doc{margin-top:12px}
+.hm-root .hm-question{font-size:16px;font-weight:550;overflow-wrap:anywhere}
+.hm-modal.modal{max-height:90vh;width:min(560px,95vw);padding:24px;border-radius:18px}
+.hm-modal .hm-links{overflow:auto;gap:10px}
+@container(max-width:815px){
+  .hm-page{padding:19px 18px 30px}
+  .hm-root .hm-card{padding:14px}
+  .hm-grid,.hm-cards,.hm-col{gap:12px}
+  .hm-root .hm-nav{gap:3px}
+  .hm-root .hm-nav .hm-link{padding-inline:10px}
+}
+@container(max-width:675px){
+  .hm-grid,.hm-cards{grid-template-columns:minmax(0,1fr)}
+  .hm-grid .hm-col{display:contents}
+  .hm-grid .hm-col:first-child>:first-child{order:-2}
+  .hm-grid .hm-recall{order:-1}
+  .hm-root .hm-top .hm-link{font-size:var(--font-ui-small);padding:7px}
+  .hm-root .hm-nav{margin-top:14px}
+  .hm-root .hm-bar{gap:0}
+}
+@container(max-width:515px){
+  .hm-page{padding:12px 10px 20px}
+  .hm-root .hm-top .hm-grow{flex:1 0 100%}
+  .hm-root .hm-nav .hm-link{padding-inline:9px}
+  .hm-root .hm-nav .hm-icon,.hm-root .hm-entry .hm-accent>span:last-child,.hm-root .hm-entry>.hm-icon{display:none}
+  .hm-root .hm-capture{padding:9px}
+  .hm-root .hm-bar .hm-link{padding:4px 6px}
+  .hm-root .hm-entry input[type=text]{font-size:16px}
+  .hm-root .hm-entry{gap:2px}
+}
+@media(pointer:coarse){
+  .hm-root button.hm-btn,.hm-root .hm-entry input[type=text]{min-height:44px}
+  .hm-root .hm-entry button.hm-btn,.hm-root button.hm-btn[aria-label]:has(>.hm-icon:only-child){min-width:44px}
+  .hm-root .hm-nav{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+  .hm-root .hm-page{padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+  .hm-root :is(input[type=text],input[type=search],input[type=date],select,textarea){font-size:16px}
+}
+@container(max-width:515px){
+  .hm-root .hm-nav{gap:0;justify-content:space-between}
+  .hm-root .hm-nav button.hm-btn{font-size:clamp(12px,3.8cqw,14px);padding-inline:1.3cqw}
+  .hm-root .hm-bar{display:grid;grid-template-columns:1fr 1fr .8fr 1.25fr 1fr;gap:0}
+  .hm-root .hm-bar button.hm-btn{
+    flex-direction:column;gap:5px;font-size:clamp(11px,3.5cqw,13px);padding:5px 0;
+  }
+  .hm-root .hm-bar .hm-icon{--icon-size:18px}
+}

@@ -1,0 +1,10 @@
+/dist/
+/main.js
+/node_modules/
+/.obsidian/
+/Notes/
+/.env*
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
