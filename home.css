@@ -97,6 +97,19 @@
 .hm-root .hm-compare summary{cursor:pointer;color:var(--hm-hue);font-weight:550}
 .hm-root .hm-compare .hm-doc{margin-top:12px}
 .hm-root .hm-question{font-size:16px;font-weight:550;overflow-wrap:anywhere}
+.hm-root .hm-switch{gap:4px;padding:4px;background:var(--hm-soft);border-radius:12px}
+.hm-root .hm-switch button.hm-btn{flex:1 1 auto;padding:8px 10px}
+.hm-root .hm-switch button[aria-pressed=true]{color:var(--hm-hue);background:var(--hm-paper);font-weight:620;box-shadow:0 1px 3px #20154115}
+.hm-root .hm-idea-help{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px}
+.hm-root input.hm-idea-search{width:100%;height:43px;background:var(--hm-paper);border:1px solid var(--hm-line);border-radius:11px;padding:0 14px}
+.hm-root .hm-ideas{display:grid;grid-template-columns:100%;gap:12px}
+.hm-root .hm-idea{gap:6px;padding-block:12px}
+.hm-root .hm-idea .hm-idea-meta{gap:4px;justify-content:space-between}
+.hm-root .hm-idea .hm-idea-meta button{padding-inline-end:0}
+.hm-root .hm-idea-name{overflow-wrap:anywhere}
+.hm-root .hm-idea button.hm-idea-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;padding:0;line-height:1.55;font-size:16px;color:var(--hm-ink);font-weight:400}
+.hm-root .hm-idea button.hm-idea-text:hover{color:var(--hm-hue);background:transparent}
+.hm-root .hm-path,.hm-root .hm-idea button.hm-path{font-size:var(--font-ui-small);color:var(--hm-muted);overflow-wrap:anywhere;white-space:normal;text-align:left}
 .hm-modal.modal{max-height:90vh;width:min(560px,95vw);padding:24px;border-radius:18px}
 .hm-modal .hm-links{overflow:auto;gap:10px}
 @container(max-width:815px){
@@ -133,7 +146,9 @@
   .hm-root :is(input[type=text],input[type=search],input[type=date],select,textarea){font-size:16px}
 }
 @container(max-width:515px){
-  .hm-root .hm-nav{gap:0;justify-content:space-between}
+  .hm-root .hm-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+  .hm-root .hm-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hm-root .hm-switch button.hm-btn{padding:7px 2px}
   .hm-root .hm-nav button.hm-btn{font-size:clamp(12px,3.8cqw,14px);padding-inline:1.3cqw}
   .hm-root .hm-bar{display:grid;grid-template-columns:1fr 1fr .8fr 1.25fr 1fr;gap:0}
   .hm-root .hm-bar button.hm-btn{

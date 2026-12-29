@@ -110,13 +110,14 @@ function parse(doc) {
   const meta = doc.meta || {}, links = [], fields = [];
   // Keep the index only while the UI still holds the document. Re-read edited records.
   const signature = JSON.stringify([doc.title, meta.aliases, meta.topics, meta.tags, meta.subjects,
-    meta.source, meta.related, meta.start, meta.end, meta.kind]);
+    meta.source, meta.related, meta.start, meta.end, meta.kind, meta.author]);
   const cached = index.get(doc);
   if (cached?.signature === signature && cached.body === doc.body) return cached;
   const field = (reason, text, weight) => {
     if (text) fields.push({reason, tokens: tokens(text.replace(quickPrefix, "")), weight});
   };
   field("Название", doc.title, 120);
+  if (meta.kind === "book") for (const author of values(meta.author)) field("Автор", author, 111);
   const aliases = values(meta.aliases);
   for (const alias of aliases) field("Другое имя", alias, 116);
   function topic(value) {

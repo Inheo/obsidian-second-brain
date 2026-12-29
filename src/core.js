@@ -78,6 +78,7 @@ function makeNote(input,now=new Date(),base='Notes') {
   if (two(input.title)&&name!==two(input.title)) aliases.unshift(two(input.title));
   const meta={
     kind, created:iso(now), aliases:unique(aliases), topics:list(input.topics).map(v=>v.replace(/^#/,'')).filter(Boolean),
+    ...(kind==='book'&&two(input.author)?{author:two(input.author)}:{}),
     ...(kind==='project'&&two(input.goal)?{goal:two(input.goal)}:{}),
     subjects:unique(list(input.subjects).map(asLink)),
     related:unique(list(input.related).map(asLink)),
@@ -92,6 +93,10 @@ function makeArticle({title,question,query},hits,now=new Date()) {
   if (!hits?.length) throw new Error('Выберите материалы.');
   return {path:'home/articles/'+cleanName(title)+'.md',
     content:yaml({kind:'article',created:iso(now),query:two(query),status:'Черновик'},articleBody(title,hits,question))};
+}
+// The original vocabulary is a plain Markdown file with no frontmatter.
+function isVocabulary(doc) {
+  return doc?.meta?.kind==='word'||/^(?:Notes\/)?(?:New Words\.md$|home\/words\/)/i.test(doc?.path||'');
 }
 function allowedPath(path) {
   return typeof path==='string' && !path.includes('\\') && !path.startsWith('/') &&
@@ -152,4 +157,4 @@ function journal(type,now=new Date(),base='Notes') {
   return {path,content:yaml({kind:type,created:iso(now)},'# '+section+'\n\n'+plan+'\n\n## Записи '+(weekly?'недели':'дня')+'\n\n'+query.join('\n'))};
 }
 module.exports={kinds,quickKinds,baseTopics,iso,dayLabel,two,fold,unique,list,label,cleanName,
-  makeNote,makeArticle,allowedPath,parseDoc,journal};
+  makeNote,makeArticle,allowedPath,isVocabulary,parseDoc,journal};

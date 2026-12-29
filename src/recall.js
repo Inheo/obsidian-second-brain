@@ -1,6 +1,6 @@
 'use strict';
 const {Modal, Notice, setIcon} = require('obsidian');
-const {iso,two,fold,list,label,unique,kinds,makeNote,parseDoc}=require('./core');
+const {iso,two,fold,list,label,unique,kinds,makeNote,parseDoc,quickKinds,isVocabulary}=require('./core');
 const actions={agree:'Всё ещё согласен',changed:'Изменил мнение',add:'Дополнить'};
 const state=new WeakMap();
 function local(ctx){
@@ -13,7 +13,7 @@ const shift=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
 const format=(s,year=false)=>new Date(s+'T12:00:00').toLocaleDateString('ru-RU',
   {day:'numeric',month:'short',...(year?{year:'numeric'}:{})});
 const home=d=>/^(?:Notes\/)?home\/(?!words\/|note\/Доска - )/i.test(d.path) &&
-  !['word','day','week','task'].includes(d.meta?.kind);
+  !isVocabulary(d)&&!['day','week','task'].includes(d.meta?.kind);
 const name=d=>d.title.replace(/^\d{4}-\d\d-\d\d \d{4} [—–-] /,'');
 const topicList=d=>unique(list(d.meta.topics).map(label).map(t=>t.replace(/^#/,'')));
 const link=d=>'[['+d.path.replace(/\.md$/i,'')+'|'+name(d).replace(/[\[\]|]/g,'')+']]';
@@ -56,6 +56,23 @@ function rotation(docs,now=new Date()){
     return items.slice(index).concat(items.slice(0,index));
   }
   return cycle(ideas).concat(cycle(materials));
+}
+// Personal notes include today's entries and replies. The fragment list is
+// derived from the same files as the daily card and never creates new notes.
+function notebook(docs,now=new Date()){
+  const groups={thought:[],assessment:[],quote:[],fragments:[]};
+  for(const doc of docs){
+    if(!quickKinds.includes(doc.meta.kind)||isVocabulary(doc))continue;
+    groups[doc.meta.kind].push({doc,text:excerpt(doc),date:created(doc)});
+  }
+  for(const kind of quickKinds)groups[kind].sort((a,b)=>
+    b.date.localeCompare(a.date)||b.doc.path.localeCompare(a.doc.path,'ru'));
+  groups.fragments=rotation(docs,now).filter(c=>!c.idea&&c.doc.meta.kind!=='quote');
+  return groups;
+}
+function originTitle(doc){
+  return ({thought:'Ваша мысль',assessment:'Ваша оценка',quote:'Сохранённая цитата',
+    book:'Из карточки книги',source:'Из источника'})[doc.meta.kind]||'Из конспекта';
 }
 function history(docs,original){
   const stem=s=>fold(s).replace(/^(?:notes\/)?/,'').replace(/\.md$/,'');
@@ -165,38 +182,53 @@ function showHistory(doc,ctx){
 }
 function renderRecall(root,ctx){
   const area=el(root,'section','rc-card');
-  area.setAttribute('aria-label','Вернуться к мысли');
+  area.setAttribute('aria-label','Из прошлых записей');
   const now=new Date(),cards=rotation(ctx.docs,now),session=local(ctx);
   let index=session.day===iso(now)?cards.findIndex(c=>c.doc.path===session.path):0;
   if(index<0)index=0;
   const draw=()=>{
     area.replaceChildren();
     const bar=el(area,'div','rc-row rc-head');
-    icon(bar,'history');el(bar,'div','rc-title','Вернуться к мысли');
+    icon(bar,'history');
     if(!cards.length){
+      el(bar,'div','rc-title','Из прошлых записей');
       el(area,'div','rc-copy','Здесь каждый день будет появляться одна из прошлых записей. Сохраните мысль сегодня, чтобы завтра к ней вернуться.');
       button(area,'Записать мысль','feather',()=>ctx.write({kind:'thought'}),'rc-accent');
       return;
     }
     const {doc,text,idea}=cards[index];
+    const group=idea||doc.meta.kind==='quote'?doc.meta.kind:'fragments';
+    el(bar,'div','rc-title',originTitle(doc));
     session.path=doc.path;session.day=iso(now);
-    if(cards.length>1)button(bar,'Другая','shuffle',()=>{index=(index+1)%cards.length;draw()},'rc-next');
+    if(cards.length>1)button(bar,'Ещё','shuffle',()=>{index=(index+1)%cards.length;draw()},'rc-next');
     const info=el(area,'div','rc-row rc-info');
-    const kind=idea?kinds[doc.meta.kind]:doc.meta.kind==='quote'?'Цитата':'Из конспекта';
-    el(info,'span','',kind);
-    if(created(doc))el(info,'span','','· '+format(created(doc),true));
+    el(info,'span','','Оригинал');
     const source=button(info,trim(name(doc),58),'arrow-up-right',()=>ctx.open(doc),'rc-origin');
-    source.title='Открыть оригинал';
+    source.title=doc.path;
+    if(created(doc))el(info,'span','','· '+format(created(doc),true));
+    if(doc.meta.source)el(area,'div','rc-label','Источник · '+label(doc.meta.source));
     const copy=el(area,'div','rc-copy',trim(text,230));
     copy.setAttribute('aria-live','polite');
+    const about=el(area,'details','rc-about');
+    el(about,'summary','','Откуда этот текст?');
+    el(about,'div','','Каждый день здесь появляется фрагмент старой записи. Сначала идут ваши мысли и оценки, затем цитаты, книги и конспекты.');
+    button(about,doc.path,'file-text',()=>ctx.open(doc),'rc-origin');
+    button(about,({thought:'Все мои мысли',assessment:'Все мои оценки',quote:'Все цитаты',fragments:'Все фрагменты'})[group],
+      'list',()=>ctx.go('ideas',group),'rc-accent');
     const entries=history(ctx.docs,doc);
     const done=entries.some(d=>d.meta.recall&&created(d)===iso(now));
     const links=el(area,'div','rc-row rc-links');
     button(links,'Связи','network',()=>ctx.showConnections(doc),'rc-accent');
     button(links,'История'+(entries.length?' · '+entries.length:''),done?'check-circle-2':'clock',()=>showHistory(doc,ctx));
     const answers=el(area,'div','rc-row rc-answers');
-    for(const [key,caption] of Object.entries(actions)){
-      button(answers,caption,'',()=>new ReactionModal(doc,ctx,key).open(),'rc-pill');
+    if(idea){
+      for(const [key,caption] of Object.entries(actions)){
+        button(answers,caption,'',()=>new ReactionModal(doc,ctx,key).open(),'rc-pill');
+      }
+    }else{
+      for(const [kind,caption] of [['thought','Моя мысль'],['assessment','Дать оценку']]){
+        button(answers,caption,'',()=>ctx.write({kind,source:link(doc),topics:topicList(doc)}),'rc-pill');
+      }
     }
     button(answers,'Применить','',()=>ctx.task({source:link(doc),topics:topicList(doc)}),'rc-pill');
   };
@@ -312,4 +344,4 @@ function renderWeek(root,ctx){
   };
   draw(session.week&&session.week<=current?new Date(session.week+'T12:00:00'):now);
 }
-module.exports={renderRecall,renderWeek,showHistory,rotation,history,reaction,weekModel,excerpt};
+module.exports={renderRecall,renderWeek,showHistory,rotation,history,reaction,weekModel,excerpt,notebook,originTitle};

@@ -6,7 +6,8 @@ const {BoardService}=require('./board');
 const {wordKey,wordSet,dueWords,rate,progressOf}=require('./words');
 const {iso}=require('./core');
 const {enrich}=require('./connections');
-const {saveResearch,restore}=require('./research');
+const {saveResearch,restore,materials}=require('./research');
+const {bookAuthor,readBooks}=require('./shelves');
 const {HomeService}=require('./home');
 const storage=require('./storage');
 const {setupSync}=require('./sync-ui');
@@ -104,11 +105,17 @@ class Brain extends Modal {
   async init(){
     const root=this.contentEl;
     root.textContent='Читаю записи…';
-    this.docs=await this.plugin.read();
+    const [docs,reading]=await Promise.all([this.plugin.read(),readBooks(this.plugin).catch(()=>({}))]);
     if(!this.active)return;
+    this.docs=docs;
+    this.materials=materials(docs).map(d=>{
+      if(d.meta.kind!=='book')return d;
+      const author=bookAuthor(d,reading[d.path.replace(/^Notes\//,'')]);
+      return {...d,meta:{...d.meta,author}};
+    });
     root.replaceChildren();
-    this.names=unique(this.docs.flatMap(d=>[d.title,...list(d.meta.aliases)]));
-    this.topicNames=unique([...baseTopics,...this.docs.flatMap(d=>list(d.meta.topics).map(label)),...this.docs.filter(d=>d.meta.kind==='topic').map(d=>d.title)]);
+    this.names=unique(this.materials.flatMap(d=>[d.title,...list(d.meta.aliases)]));
+    this.topicNames=unique([...baseTopics,...this.materials.flatMap(d=>list(d.meta.topics).map(label)),...this.materials.filter(d=>d.meta.kind==='topic').map(d=>d.title)]);
     const bar=el(root,'div','sb-head');
     const page=el(root,'div');
     this.tabs={};this.pages={};
@@ -157,7 +164,7 @@ class Brain extends Modal {
   }
   canonical(name){
     if(!name||name.includes('[[')||/^https?:\/\//i.test(name))return name;
-    const found=this.docs.filter(d=>[d.title,...list(d.meta.aliases)].some(s=>fold(s)===fold(name)));
+    const found=this.materials.filter(d=>[d.title,...list(d.meta.aliases)].some(s=>fold(s)===fold(name)));
     if(found.length>1)throw new Error('Несколько карточек с именем «'+name+'». Укажите полную ссылку [[путь]].');
     if(!found.length)return name;
     const doc=found[0];
@@ -168,14 +175,19 @@ class Brain extends Modal {
     const row=el(pane,'div','sb-row');
     const kind=options(field(row,'Вид записи','','select'),Object.entries(kinds).filter(([k])=>k!=='word'),initial.kind||'thought');
     const title=field(row,'Название','Можно оставить пустым');title.value=initial.title||'';
-    const text=field(pane,'','Что хочется запомнить?','textarea');text.value=initial.text||'';text.rows=4;
+    const author=field(pane,'Автор','Например, Лев Толстой');
+    author.value=initial.author||'';
+    suggest(author,this.materials.filter(d=>d.meta.kind==='book'&&d.meta.author).map(d=>d.meta.author));
+    const text=field(pane,'Текст','Что хочется запомнить?','textarea');text.value=initial.text||'';text.rows=4;
+    const textLabel=text.parentElement.querySelector('.sb-caption');
     const goal=field(pane,'Цель проекта','Какой результат хочется получить?');
     goal.value=initial.goal||'';
-    const subjects=tokens(pane,'О ком или о чём','Имя, событие или период · Enter добавит ещё одно',this.names,initial.subjects);
-    const topics=tokens(pane,'Темы','Выбрать или добавить свою',this.topicNames,initial.topics,baseTopics);
+    const topics=tokens(pane,'Темы','Выберите разделы или добавьте свой',this.topicNames,initial.topics,baseTopics);
+    const subjects=tokens(pane,'Связать с карточками · по желанию','Например, Наполеон или Бородинское сражение',this.names,initial.subjects);
+    el(pane,'div','sb-dim sb-explain','Укажите людей, персонажей, события или периоды. Каждое название станет ссылкой. Карточку можно создать позже.');
     const source=field(pane,'Источник','Книга, статья или ссылка · по желанию');source.value=initial.source||'';
-    suggest(source,unique([...this.docs.filter(d=>['source','book'].includes(d.meta.kind)).map(d=>d.title),
-      ...this.docs.map(d=>label(d.meta.source)).filter(Boolean)]));
+    suggest(source,unique([...this.materials.filter(d=>['source','book'].includes(d.meta.kind)).map(d=>d.title),
+      ...this.materials.map(d=>label(d.meta.source)).filter(Boolean)]));
     const extra=el(pane,'details','sb-details');
     el(extra,'summary','','Другие имена и исторические даты');
     const aliases=field(extra,'Другие имена','Псевдонимы и варианты написания через запятую');aliases.value=list(initial.aliases).join(', ');
@@ -184,16 +196,21 @@ class Brain extends Modal {
     const end=field(dates,'По','Например, 1815');
     start.value=initial.start||'';end.value=initial.end||'';
     const update=()=>{
-      const quick=quickKinds.includes(kind.value);
+      const quick=quickKinds.includes(kind.value),book=kind.value==='book';
+      author.parentElement.hidden=!book;
       goal.parentElement.hidden=kind.value!=='project';
-      title.placeholder=quick?'Можно оставить пустым':'Название карточки';
+      title.placeholder=quick?'Можно оставить пустым':book?'Название книги':'Название карточки';
       title.required=!quick;
-      text.placeholder=({assessment:'Как вы это оцениваете и почему?',quote:'Дословный фрагмент',thought:'Что хочется запомнить?'})[kind.value]||'Описание, наблюдения, открытые вопросы…';
+      textLabel.textContent=quick?'Текст':'Описание';
+      text.setAttribute('aria-label',textLabel.textContent);
+      text.placeholder=({assessment:'Как вы это оцениваете и почему?',quote:'Дословный фрагмент',thought:'Что хочется запомнить?',book:'О чём книга и чем она вас заинтересовала? Можно заполнить позже.'})[kind.value]||'Описание, наблюдения, открытые вопросы…';
+      source.placeholder=book?'Ссылка на издание или рекомендацию · по желанию':'Книга, статья или ссылка · по желанию';
       extra.open=!!(aliases.value||start.value||end.value||['person','character','period','event','situation'].includes(kind.value));
     };
     kind.onchange=update;update();
     this.focusWrite=()=>{(quickKinds.includes(kind.value)?text:title).focus()};
     this.value=()=>({kind:kind.value,title:title.value,text:text.value,topics:topics(),goal:goal.value,
+      author:kind.value==='book'?two(author.value):'',
       subjects:subjects(),source:two(source.value),aliases:list(aliases.value),start:start.value,end:end.value});
     const auto=el(pane,'label','sb-check');
     const attach=el(auto,'input');attach.type='checkbox';attach.checked=initial.auto!==false;
@@ -211,7 +228,7 @@ class Brain extends Modal {
     this.save=btn(foot,'Сохранить',()=>this.guard(async()=>{
       const v=this.value();
       if(!quickKinds.includes(v.kind)&&two(v.title)){
-        const old=this.docs.find(d=>[d.title,...list(d.meta.aliases)].some(s=>fold(s)===fold(v.title)));
+        const old=this.materials.find(d=>[d.title,...list(d.meta.aliases)].some(s=>fold(s)===fold(v.title)));
         if(old)throw new Error('Уже есть «'+old.title+'». Найдите карточку в подборке или уточните название.');
       }
       v.subjects=v.subjects.map(s=>this.canonical(s));v.source=this.canonical(v.source);
@@ -219,8 +236,8 @@ class Brain extends Modal {
       const f=await this.plugin.put(note,quickKinds.includes(v.kind));
       if(!this.opts.initial)this.plugin.draft=null;
       this.value=null;this.close();
-      new Notice('Записано · '+f.basename);
-      this.opts.onSaved?.(f);
+      new Notice(quickKinds.includes(v.kind)?'Сохранено на вкладке «Мысли» · '+f.basename:'Записано · '+f.basename);
+      this.opts.onSaved?.(f,v.kind);
       if(this.opts.selection&&v.kind==='quote'){
         const source='[['+f.path.slice(0,-3)+'|Цитата]]';
         this.plugin.launch('write',{initial:{kind:'assessment',source},stay:true});
@@ -329,8 +346,8 @@ class Brain extends Modal {
     }),'sb-chip','save');
     if(pending?.id)saveSet.querySelector('span:last-child').textContent='Обновить подборку';
     query.value=this.seed||pending?.query||'';query.type='search';
-    const picks=unique([...this.docs.flatMap(d=>list(d.meta.subjects).map(label)),
-      ...this.docs.filter(d=>['person','event','period','book','character','topic','situation'].includes(d.meta.kind)).map(d=>d.title),
+    const picks=unique([...this.materials.flatMap(d=>list(d.meta.subjects).map(label)),
+      ...this.materials.filter(d=>['person','event','period','book','character','topic','situation'].includes(d.meta.kind)).map(d=>d.title),
       ...this.topicNames]).filter(s=>s.length<=42).slice(0,7);
     const quick=el(pane,'div','sb-wrap');
     for(const text of picks)btn(quick,text,()=>{query.value=text;this.refresh()},'sb-chip');
@@ -342,7 +359,7 @@ class Brain extends Modal {
     el(relatedLabel,'span','','По ссылкам');
     const evaluate=btn(tools,'Дать оценку',()=>{
       const current=this.value();
-      if(current.text.trim()||current.title.trim()||current.source||current.subjects.length||current.topics.length||current.start||current.end||current.aliases.length){
+      if(current.text.trim()||current.title.trim()||current.author||current.goal||current.source||current.subjects.length||current.topics.length||current.start||current.end||current.aliases.length){
         new Notice('В быстрой записи есть черновик. Сохраните его перед новой оценкой.');this.show('write');return;
       }
       this.form(this.pages.write,{kind:'assessment',subjects:[two(query.value)]});this.show('write');
@@ -393,8 +410,8 @@ class Brain extends Modal {
       clearTimeout(this.timer);
       const term=two(query.value);
       evaluate.hidden=!term;
-      const hits=search(this.docs,term,{related:related.checked});
-      status.textContent=(term?'Найдено · ':'Все записи · ')+hits.length;
+      const hits=search(this.materials,term,{related:related.checked});
+      status.textContent=(term?'Найдено · ':'Материалов · ')+hits.length;
       results.replaceChildren();
       if(!hits.length)el(results,'p','sb-dim','Совпадений нет. Попробуйте другое имя или более короткий запрос.');
       for(const hit of hits.slice(0,limit)){
@@ -409,7 +426,7 @@ class Brain extends Modal {
         };
         const content=el(row,'div');
         const kind=kinds[d.meta.kind]||({article:'Статья',day:'Дневник',week:'Неделя',task:'Задача'})[d.meta.kind]||'Заметка';
-        el(content,'div','sb-eyebrow',[kind,hit.reason].filter(Boolean).join(' · '));
+        el(content,'div','sb-eyebrow',[kind,d.meta.kind==='book'&&d.meta.author,hit.reason].filter(Boolean).join(' · '));
         const open=btn(content,d.title,()=>this.guard(async()=>{
           const file=this.app.vault.getAbstractFileByPath(d.path);
           if(!file)throw new Error('Файл перемещён. Откройте подборку заново.');

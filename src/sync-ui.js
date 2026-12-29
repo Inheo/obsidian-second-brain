@@ -83,11 +83,12 @@ class Connect extends Modal{
   login(){
     const root=this.beginPage(),client=this.s.client;
     const desc=panel(root,'Подключить хранилище');
-    hint(desc,'Файлы будут храниться в папке Notes. Вход через Inheo Second Brain Sync. Для других аккаунтов укажите своё приложение ниже.');
+    hint(desc,'Файлы будут храниться в папке Notes. Приложение по умолчанию предназначено для аккаунта Inheo. Для другого аккаунта откройте «Своё приложение GitHub» и укажите свой Client ID.');
     const extra=make(desc,'details');
     make(extra,'summary',DEFAULT_CLIENT?'Своё приложение GitHub':'Настроить GitHub App один раз');
     extra.open=!DEFAULT_CLIENT;
     if(!DEFAULT_CLIENT)hint(extra,'Если приложение уже создано, вставьте его Client ID на этом устройстве.');
+    link(extra,'Как подключить свой репозиторий ↗','https://github.com/Inheo/obsidian-second-brain#github-app');
     link(extra,'Зарегистрировать приложение на GitHub ↗',registration);
     hint(extra,'Задайте имя. Включите Enable Device Flow, отключите Webhook. Выберите Contents → Read and write и Only on this account. В Install App разрешите только репозиторий заметок.');
     const id=input(extra,'Client ID приложения');

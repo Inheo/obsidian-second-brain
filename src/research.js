@@ -1,5 +1,5 @@
 'use strict';
-const {fold,iso,two,unique}=require('./core');
+const {fold,iso,two,unique,isVocabulary}=require('./core');
 const {search}=require('./search');
 
 function parse(raw){
@@ -15,11 +15,15 @@ async function loadResearch(plugin){
   const a=plugin.app.vault.adapter,path=plugin.base()+'meta/research.json';
   return await a.exists(path)?parse(await a.read(path)):[];
 }
+function materials(docs){
+  return docs.filter(d=>!isVocabulary(d));
+}
 function matchesFor(docs,r){
+  const candidates=materials(docs);
   const terms=unique([r.query,...r.picks.map(p=>p[1])]);
   const hits=new Map();
   for(const term of terms){
-    for(const h of search(docs,term,{related:r.related})){
+    for(const h of search(candidates,term,{related:r.related})){
       if(!['day','week','word','task'].includes(h.doc.meta.kind)&&!hits.has(h.doc.path))
         hits.set(h.doc.path,{...h,term});
     }
@@ -69,7 +73,8 @@ function insights(docs,row){
   if(picks.length<row.picks.length)hints.push('Часть записей перемещена. Проверьте состав подборки.');
   return {added,picks,hints,own,sources};
 }
-// Re-open explicit selections even if a document no longer matches an old query.
+// Retain earlier explicit picks in the basket, including a deliberately selected
+// vocabulary file. It can be removed there and will not be suggested again.
 function restore(docs,picks){
   const all=new Map(search(docs,'').map(h=>[h.doc.path,h]));
   const hits=new Map(),restored=[];
@@ -80,4 +85,4 @@ function restore(docs,picks){
   }
   return restored;
 }
-module.exports={loadResearch,saveResearch,update,insights,restore};
+module.exports={loadResearch,saveResearch,update,insights,restore,materials};

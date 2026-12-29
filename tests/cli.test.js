@@ -36,6 +36,23 @@ function fixture(t) {
   return {vault, repo, inside, run, read};
 }
 
+test("A book keeps an optional author, separate subject, topic and description", t => {
+  const {read,run}=fixture(t);
+  const book=run('add',{kind:'book',title:'Война и мир',author:'  Лев   Толстой ',
+    subjects:['Бородинское сражение'],topics:['История'],text:'Заметки при чтении'});
+  const {parseDoc}=require('../src/core');
+  const doc=parseDoc(book.path,read(book.path));
+  assert.equal(doc.meta.author,'Лев Толстой');
+  assert.deepEqual(doc.meta.subjects,['[[Бородинское сражение]]']);
+  assert.deepEqual(doc.meta.topics,['История']);
+  assert.match(doc.body,/Заметки при чтении/);
+  const found=run('search',{query:'Толстой'}).results;
+  assert.equal(found[0].path,book.path);
+  assert.equal(found[0].reason,'Автор');
+  assert.doesNotMatch(read(run('add',{kind:'book',title:'Без автора'}).path),/author:/);
+  run('add',{kind:'thought',author:'Чужое имя',text:'мысль'},{fail:true});
+});
+
 test("Installed CLI finds Notes relative to itself and accepts a UTF-8 JSON file with BOM", t => {
   const {vault, inside, read, run} = fixture(t);
   const dir = inside("meta/second-brain/src");

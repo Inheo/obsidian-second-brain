@@ -1,7 +1,7 @@
 {
   "id": "inheo-second-brain",
   "name": "Второй мозг",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "minAppVersion": "1.11.4",
   "description": "Записывайте мысли, ведите канбан, повторяйте слова и синхронизируйте записи с приватным репозиторием GitHub.",
   "author": "Inheo",

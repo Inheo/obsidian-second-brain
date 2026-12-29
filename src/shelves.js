@@ -1,5 +1,5 @@
 'use strict';
-const {two,fold,list,label,kinds,makeNote}=require('./core');
+const {two,fold,list,label,kinds,makeNote,isVocabulary}=require('./core');
 const {lanes}=require('./tasks');
 const statuses={reading:'Читаю',planned:'В планах',done:'Прочитано',none:'Без статуса'};
 const img=/\.(jpg|jpeg|webp|png|avif|gif)$/i;
@@ -70,6 +70,11 @@ function relatedRefs(doc){
   const body=(doc.body||'').replace(/^\x60{3}.*?[^]*?^\x60{3}.*$/gm,'');
   return [source,...list(subjects),...list(related),...Array.from(body.matchAll(/\[\[([^\]\n]+)\]\]/g),m=>m[1])].filter(Boolean);
 }
+function bookAuthor(doc,entry){
+  const line=/^[-*]\s*Автор[ы]?:[ \t]*([^\n]*)/im.exec(doc.body)?.[1];
+  const author=two(entry?.author??doc.meta.author??line).replace(/^#/,'').replace(/_/g,' ').replace(/\*/g,'');
+  return author.startsWith('[[')?label(author):author;
+}
 function shelfModel(docs,tasks=[],progress={}){
   const resolve=referenceIndex(docs);
   const legacy=legacyStatuses(docs,resolve);
@@ -98,12 +103,10 @@ function shelfModel(docs,tasks=[],progress={}){
       continue;
     }
     const entry=progress[keyOf(doc)];
-    const authorLine=/^[-*]\s*Автор[ы]?:[ \t]*([^\n]*)/im.exec(doc.body)?.[1];
-    const author=two(entry?.author??doc.meta.author??authorLine).replace(/^#/,'').replace(/_/g,' ').replace(/\*/g,'');
     const selected=entry?.status||doc.meta.status;
     const status=Object.hasOwn(statuses,selected)?selected:legacy.get(doc)||'none';
     const cover=entry?.cover??doc.meta.cover??'';
-    books.push({...common,entry,status,author:author.startsWith('[[')?label(author):author,
+    books.push({...common,entry,status,author:bookAuthor(doc,entry),
       progress:status==='done'?100:bounded(entry?.progress??doc.meta.progress,100),
       rating:bounded(entry?.rating??doc.meta.rating,10),cover:localImage(cover)?cover:''});
   }
@@ -191,7 +194,8 @@ function editBook(ctx,book){
     return async()=>{
       const file=cover.value.trim();
       if(file&&file!==book.cover&&(!localImage(file)||!ctx.plugin.app.vault.getAbstractFileByPath(file)))throw Error('Выберите изображение в хранилище.');
-      await saveBook(ctx.plugin,book,{author:two(author.value),progress:+pct.value,status:status.value,rating:+rating.value,cover:file});
+      const by=two(author.value);
+      await saveBook(ctx.plugin,book,{...(by!==book.author?{author:by}:{}),progress:+pct.value,status:status.value,rating:+rating.value,cover:file});
     };
   });
 }
@@ -306,8 +310,8 @@ function editProject(ctx,project=null){
     const names=new Map([...selected].map(ref=>[resolve(ref),ref]));
     const count=node(root,'span','sh-dim');
     const box=node(root,'div','sh-options');
-    const candidates=ctx.docs.filter(d=>d.path!==project?.doc.path&&!['day','week','word'].includes(d.meta.kind)&&
-      keyOf(d)!=='home/note/Доска - Книги.md'&&!keyOf(d).startsWith('New Words.'));
+    const candidates=ctx.docs.filter(d=>d.path!==project?.doc.path&&!['day','week'].includes(d.meta.kind)&&
+      keyOf(d)!=='home/note/Доска - Книги.md'&&!isVocabulary(d));
     const taskNames=new Map(ctx.tasks.map(t=>[t.path,t.title]));
     const update=()=>{count.textContent='Выбрано · '+selected.size};
     filter.oninput=()=>{
@@ -352,4 +356,4 @@ async function renameBook(plugin,from,to){
     return JSON.stringify(data,null,2)+'\n';
   });
 }
-module.exports={shelfModel,renderShelf,readBooks,editBook,editProject,saveBook,newProject,updateProject,renameBook};
+module.exports={shelfModel,renderShelf,readBooks,bookAuthor,editBook,editProject,saveBook,newProject,updateProject,renameBook};

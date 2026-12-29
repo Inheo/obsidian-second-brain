@@ -34,6 +34,11 @@
   color:var(--rc-tone);font-weight:500;max-width:100%;font-size:var(--font-ui-small);
 }
 .rc-card button.rc-btn.rc-origin span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-card .rc-about{font-size:var(--font-ui-small);color:var(--text-muted)}
+.rc-card .rc-about summary{cursor:pointer;color:var(--rc-tone);font-weight:550}
+.rc-card .rc-about>*+*{margin-top:7px}
+.rc-card .rc-about button.rc-btn.rc-origin{display:flex;width:100%;margin-block:5px}
+.rc-card .rc-about button.rc-btn.rc-origin span:last-child{white-space:normal;overflow-wrap:anywhere}
 :is(.rc-card,.rc-modal,.rc-week) button.rc-btn:enabled:hover{
   background:color-mix(in srgb,var(--rc-tone) 11%,transparent);color:var(--text-normal)
 }

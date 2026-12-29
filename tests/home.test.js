@@ -19,7 +19,12 @@ function element(tag='div',doc={activeElement:null}){
     set className(s){names.clear();for(const name of s.split(' '))names.add(name)},
     classList:{contains:k=>names.has(k),add:(...args)=>args.forEach(k=>names.add(k)),
       toggle:(name,on)=>on?names.add(name):names.delete(name)},
-    append(node){this.children.push(node)},
+    append(node){node.parentElement=this;this.children.push(node)},
+    insertBefore(node,ref){
+      this.children=this.children.filter(child=>child!==node);
+      this.children.splice(this.children.indexOf(ref),0,node);node.parentElement=this;
+    },
+    addEventListener(event,fn){this['on'+event]=fn},
     replaceChildren(...nodes){text='';this.children=nodes},
     setAttribute(k,v){this.attrs[k]=String(v)},
     focus(){doc.activeElement=this},
@@ -47,6 +52,7 @@ const event={preventDefault(){}};
 function mock(t,docs=[]){
   const messages=[],modals=[],calls=[],commands={},processors={},leaves=[],cleanup=[],files=new Map();
   const api={
+    Plugin:class{},
     ItemView:class{constructor(){this.contentEl=element()}},
     MarkdownRenderChild:class{register(fn){this.stop=fn}},
     Modal:class{
@@ -64,7 +70,7 @@ function mock(t,docs=[]){
     if(name==='obsidian')return api;
     if(!modules.has(name)){
       const mod={};modules.set(name,mod);
-      new Function('module','require',fs.readFileSync(require.resolve('../src/'+name.slice(2)),'utf8'))(mod,load);
+      new Function('module','require','window',fs.readFileSync(require.resolve('../src/'+name.slice(2)),'utf8'))(mod,load,{setInterval(){}});
     }
     return modules.get(name).exports;
   }
@@ -98,8 +104,44 @@ function mock(t,docs=[]){
   const home=plugin.home=new HomeService(plugin);
   home.setup();
   t.after(()=>cleanup.forEach(fn=>fn()));
-  return {home,plugin,leaves,files,commands,processors,messages,modals,calls,ready:()=>ready()};
+  return {home,plugin,leaves,files,commands,processors,messages,modals,calls,load,ready:()=>ready()};
 }
+
+test('Capture offers author for a new book, retains it and keeps study files out of the picker',async t=>{
+  const legacy=parseDoc('Notes/New Words.md','Beacon\n  Маяк');
+  const newer=note('Новое слово','word','Определение');
+  const book=note('Первая книга','book','',{author:'Первый автор'});
+  const docs=[legacy,newer,book];
+  const h=mock(t,docs);
+  const plugin=new (h.load('./main'))();
+  const saved=[];
+  Object.assign(plugin,{app:h.plugin.app,registerView(){},registerInterval(){},registerEvent(){},register(){},addCommand(){},
+    registerMarkdownCodeBlockProcessor(){},addRibbonIcon(){},read:async()=>docs,base:()=> 'Notes/',
+    put:async note=>{saved.push(note);return {basename:'Книга',path:'Notes/'+note.path}}});
+  h.files.set('Notes/meta/book-progress.json',JSON.stringify({'home/book/Первая книга.md':{author:'Другой автор'}}));
+  plugin.onload();
+  plugin.launch('write',{initial:{kind:'book'}});
+  await new Promise(resolve=>setImmediate(resolve));
+  const modal=h.modals.at(-1),root=modal.contentEl;
+  const type=root.querySelector('select');
+  const input=label=>root.querySelectorAll('input').find(n=>n.attrs['aria-label']===label);
+  const author=input('Автор');
+  assert.equal(author.parentElement.hidden,false);
+  input('Название').value='Новая книга';author.value=' Лев Толстой ';
+  assert.equal(root.querySelector('textarea').attrs['aria-label'],'Описание');
+  type.value='thought';type.onchange();
+  assert.ok(author.parentElement.hidden);assert.equal(modal.value().author,'');
+  type.value='book';type.onchange();
+  assert.equal(modal.value().author,'Лев Толстой');
+  modal.show('find');
+  assert.doesNotMatch(root.textContent,/New Words|Новое слово|Определение/);
+  modal.query.value='Другой автор';modal.refresh();
+  assert.match(root.querySelector('.sb-hits').textContent,/Первая книга/);
+  modal.show('write');
+  await modal.save.onclick();
+  assert.equal(parseDoc(saved[0].path,saved[0].content).meta.author,'Лев Толстой');
+  assert.equal(saved[0].path,'home/wiki/book/Новая книга.md');
+});
 
 test('First run waits for sync, creates nothing, and resumes in the existing folder',async t=>{
   const h=mock(t),entries=new Map();
@@ -224,6 +266,51 @@ test('Inline capture keeps the draft and caret on refresh, blocks empty or doubl
   await button(modal.contentEl,'Моя мысль').onclick();
   assert.equal(h.calls.at(-1)[1].initial.kind,'thought');
   assert.match(h.calls.at(-1)[1].initial.source,/Мнение о Наполеоне/);
+});
+
+test('Old fragments disclose the exact source and never masquerade as personal notes',async t=>{
+  const old=note('Морские пути','book','Достаточно длинный фрагмент из конспекта книги о навигации.');
+  const h=mock(t,[old]);
+  await h.home.open();
+  const root=h.leaves[0].view.contentEl;
+  const recall=root.querySelector('.rc-card');
+  assert.match(recall.textContent,/Из карточки книги/);
+  assert.match(recall.textContent,/Откуда этот текст/);
+  assert.doesNotMatch(recall.textContent,/Всё ещё согласен|Изменил мнение/);
+  await button(recall,old.path).onclick();
+  assert.deepEqual(h.calls.at(-1),['open',old,true]);
+  await button(recall,'Все фрагменты').onclick();
+  assert.match(root.textContent,/из конспекта книги/);
+  await button(root,'Добавить свою мысль').onclick();
+  assert.equal(h.calls.at(-1)[1].initial.kind,'thought');
+  assert.equal(h.calls.at(-1)[1].initial.source,'[[Notes/home/book/Морские пути|Морские пути]]');
+  await button(root,'Мои мысли').onclick();
+  assert.match(root.textContent,/Пока нет записей/);
+  assert.doesNotMatch(root.textContent,/из конспекта книги/);
+  assert.ok(root.textContent.includes('Notes/home/ideas/'));
+  await button(root,'Посмотреть фрагменты').onclick();
+  assert.ok(root.textContent.includes(old.path));
+});
+
+test('The notebook separates thoughts, ratings and quotes and keeps the selected search on refresh',async t=>{
+  const written=note('Вчера','thought','Моя запись о Франции',{created:'2024-01-03'});
+  const today=note('Сегодня','thought','Новая мысль',{created:iso(new Date())});
+  const quotation=note('Книга','quote','Чужие слова',{source:'[[Книга]]'});
+  const h=mock(t,[written,thought,quotation,today]);
+  await h.commands.ideas();
+  const {contentEl:root,session}=h.leaves[0].view;
+  assert.deepEqual(root.querySelectorAll('.hm-idea-text').map(n=>n.textContent),[today.body,written.body]);
+  const input=root.querySelector('.hm-idea-search');
+  input.value='франции';input.oninput();
+  await session.refresh();
+  assert.equal(root.querySelector('.hm-idea-search').value,'франции');
+  assert.deepEqual(root.querySelectorAll('.hm-idea-text').map(n=>n.textContent),[written.body]);
+  await button(root,'Оценки').onclick();
+  assert.equal(root.querySelector('.hm-idea-text').textContent,thought.body);
+  await button(root,'Цитаты').onclick();
+  assert.equal(root.querySelector('.hm-idea-text').textContent,quotation.body);
+  await button(root,quotation.path).onclick();
+  assert.equal(h.calls.at(-1)[1],quotation);
 });
 
 test('Corrupt optional progress never blocks capture and late async reads cannot replace a newer page',async t=>{

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {loadResearch,saveResearch,update,insights,restore}=require('../src/research');
+const {loadResearch,saveResearch,update,insights,restore,materials}=require('../src/research');
 const note=(title,kind,body='')=>({path:'Notes/home/'+kind+'/'+title+'.md',title,body,meta:{kind}});
 const book=note('Книга о маяках','book','Маяк у берега.');
 const own=note('О маршруте','assessment','Маяк виден с моря.');
@@ -64,6 +64,22 @@ test('Corrupt, conflicted or not-yet-indexed collections are never overwritten',
   await assert.rejects(saveResearch(plugin,docs,form),/Дождитесь/);
   assert.equal(data.raw,'[]');
   assert.throws(()=>update([],docs,{...form,query:' ',question:'',title:''},now));
+});
+
+test('Study files stay out of new material lists and follow-up suggestions without changing saved picks',()=>{
+  const {wordSet}=require('../src/words');
+  const legacy={path:'Notes/New Words.md',meta:{},title:'New Words',body:'Beacon\n  Маяк'};
+  const card=note('Light','word','Маяк');
+  const reminder={...card,path:'home/words/extra.md',meta:{}};
+  const article={...book,path:'Notes/home/articles/New Words.md'};
+  const mixed=[legacy,card,reminder,article,book];
+  assert.deepEqual(materials(mixed),[article,book]);
+  assert.equal(materials([{...legacy,path:'New Words.md'}]).length,0);
+  assert.equal(wordSet(mixed).length,2);
+  const [row]=update([],docs,form,now);
+  assert.deepEqual(insights([...docs,legacy,card,reminder],row).added,[]);
+  assert.equal(restore(mixed,[[legacy.path,'']])[0].hit.doc,legacy);
+  assert.equal(wordSet(mixed).length,2);
 });
 
 test('Only unseen materials from the current and saved queries appear in new matches',()=>{

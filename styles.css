@@ -15,6 +15,7 @@
 .inh-brain .sb-wrap:empty{display:none}
 .inh-brain :is(.sb-caption,.sb-dim,.sb-eyebrow){font-size:var(--font-ui-small);color:var(--text-muted)}
 .inh-brain .sb-caption{font-weight:500}
+.inh-brain .sb-explain{margin-top:-7px;line-height:1.4}
 .inh-brain .sb-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2fr);gap:12px}
 .inh-brain .sb-dates{grid-template-columns:repeat(2,minmax(0,1fr))}
 .inh-brain .sb-field :is(input,textarea,select){width:100%;height:auto;min-height:34px;padding:7px 10px;line-height:1.4;border-radius:8px;font-size:var(--font-ui-medium)}

@@ -37,7 +37,8 @@ function request(command, file) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Ожидается объект JSON.");
   const addingTask = command === "add" && input.kind === "task";
   const allowed = addingTask ? ["kind", "text", ...taskFields] :
-    command === "add" && input.kind === "project" ? [...fields.add,"goal"] : fields[command];
+    command === "add" && input.kind === "project" ? [...fields.add,"goal"] :
+    command === "add" && input.kind === "book" ? [...fields.add,"author"] : fields[command];
   for (const [key, value] of Object.entries(input)) {
     if (!allowed.includes(key)) throw new Error("Неизвестное поле " + key);
     if (command === "search" && key === "related") {

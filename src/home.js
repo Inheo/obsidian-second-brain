@@ -1,15 +1,15 @@
 'use strict';
 const {ItemView,MarkdownRenderChild,Modal,Notice,setIcon}=require('obsidian');
-const {iso,two,kinds,list,label,unique,makeNote,baseTopics}=require('./core');
+const {iso,two,kinds,list,label,unique,makeNote,baseTopics,fold,quickKinds,isVocabulary}=require('./core');
 const {wordSet,dueWords}=require('./words');
 const {agenda,TaskEditor}=require('./board');
 const {connections,enrich}=require('./connections');
 const {shelfModel,readBooks,renderShelf,editBook,editProject,renameBook}=require('./shelves');
-const {renderRecall,renderWeek,showHistory,weekModel}=require('./recall');
+const {renderRecall,renderWeek,showHistory,weekModel,notebook,originTitle}=require('./recall');
 const {loadResearch,insights}=require('./research');
 const {prepare,locate}=require('./storage');
 const VIEW='inheo-home';
-const pages={home:['Сегодня','sun'],books:['Книги','book-open'],projects:['Проекты','target'],research:['Статьи','notebook-pen'],week:['Неделя','calendar-range']};
+const pages={home:['Сегодня','sun'],ideas:['Мысли','lightbulb'],books:['Книги','book-open'],projects:['Проекты','target'],research:['Статьи','notebook-pen'],week:['Неделя','calendar-range']};
 const title=d=>d.title.replace(/^\d{4}-\d\d-\d\d \d{4} [—–-] /,'');
 const kind=d=>kinds[d.meta.kind]||({article:'Статья',task:'Задача'})[d.meta.kind]||'Конспект';
 function node(parent,tag,cls='',text){
@@ -139,7 +139,7 @@ function composer(root,ctx,session){
       const f=await saveIdea(ctx.plugin,ctx.docs,{kind:'thought',text});
       session.draft=input.value='';
       session.justSaved=f.path;
-      new Notice('Мысль сохранена',2300);await ctx.refresh();
+      new Notice('Сохранено на вкладке «Мысли»',3000);await ctx.refresh();
     }catch(err){fail(err)}
     finally{save.disabled=input.disabled=more.disabled=false}
   };
@@ -224,10 +224,79 @@ function readingDesk(root,ctx){
   if(!articles.length&&!ctx.sets.length)button(box,'Собрать материалы','plus',()=>ctx.find(''),'hm-link');
 }
 
+function ideas(root,ctx,session){
+  const groups=notebook(ctx.docs);
+  const tabs={thought:'Мои мысли',assessment:'Оценки',quote:'Цитаты',fragments:'Фрагменты'};
+  const current=session.ideaGroup||'thought';
+  const items=groups[current];
+  const bar=node(root,'div','hm-row hm-toolbar');
+  node(bar,'h2','hm-sub','Мысли и источники');
+  if(current!=='fragments'){
+    const caption={thought:'Записать мысль',assessment:'Дать оценку',quote:'Добавить цитату'}[current];
+    button(bar,caption,'plus',()=>ctx.write({kind:current}),'hm-accent hm-end');
+  }
+  const tabsRow=node(root,'div','hm-row hm-switch');
+  for(const [key,caption] of Object.entries(tabs)){
+    const b=button(tabsRow,caption+' · '+groups[key].length,'',()=>ctx.go('ideas',key),'hm-link',caption);
+    b.setAttribute('aria-pressed',String(key===current));
+  }
+  const details=node(root,'div','hm-idea-help');
+  if(current==='fragments'){
+    info(details,'Здесь собраны отрывки, которые появляются на главной из книг, источников и старых конспектов. Нажмите на текст, чтобы открыть оригинал.');
+  }else{
+    const intro={thought:'Сюда попадают мысли из строки «Что запомнить?» и ваши дополнения.',
+      assessment:'Здесь хранятся ваши оценки и ответы на прошлые записи.',
+      quote:'Здесь хранятся только записи, сохранённые как цитаты.'};
+    info(details,intro[current]);
+    node(details,'code','hm-path',ctx.plugin.base()+'home/ideas/');
+  }
+  if(!items.length){
+    const empty=card(root,'Пока нет записей','file-text');
+    if(current==='thought'&&groups.fragments.length){
+      info(empty,'Текст из книги или конспекта на главной можно найти в «Фрагментах». Добавьте к нему свою мысль, и она появится здесь.');
+      button(empty,'Посмотреть фрагменты','book-open',()=>ctx.go('ideas','fragments'),'hm-link');
+    }else if(current==='fragments')info(empty,'Здесь появятся отрывки из сохранённых конспектов и карточек книг с описанием.');
+    else info(empty,'Чтобы добавить первую запись, нажмите кнопку с плюсом.');
+    return;
+  }
+  const input=node(root,'input','hm-idea-search');
+  input.type='search';input.placeholder='Поиск по тексту, теме или источнику';
+  input.setAttribute('aria-label',input.placeholder);
+  input.value=session.ideaQuery||'';
+  const listEl=node(root,'div','hm-ideas');
+  const draw=()=>{
+    const query=fold(input.value);
+    const matches=items.filter(({doc,text})=>!query||fold([doc.title,text,...list(doc.meta.topics),...list(doc.meta.subjects),doc.meta.source].join(' ')).includes(query));
+    listEl.replaceChildren();
+    if(!matches.length)info(listEl,'Совпадений нет. Попробуйте другое слово.');
+    const limit=session.ideaLimit||20;
+    for(const {doc,text,date} of matches.slice(0,limit)){
+      const box=node(listEl,'article','hm-card hm-idea');
+      const meta=node(box,'div','hm-row hm-idea-meta');
+      const when=date&&new Date(date+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
+      const line=[current==='fragments'?originTitle(doc):when,...list(doc.meta.topics).map(label)].filter(Boolean);
+      if(line.length)info(meta,line.join(' · '));
+      button(meta,'Связи','git-fork',()=>ctx.showConnections(doc),'hm-link hm-end');
+      const caption=title(doc);
+      if(current==='fragments'||(text&&!fold(text).startsWith(fold(caption))))node(box,'strong','hm-idea-name',caption);
+      button(box,text||caption,'',()=>ctx.open(doc),'hm-idea-text','Открыть · '+caption);
+      if(doc.meta.source)info(box,'Источник · '+label(doc.meta.source));
+      const file=button(box,doc.path,'file-text',()=>ctx.open(doc),'hm-link hm-path');
+      file.title='Открыть исходный файл';
+      if(current==='fragments'||current==='quote'){
+        button(box,'Добавить свою мысль','feather',()=>ctx.write({kind:'thought',source:link(doc),topics:list(doc.meta.topics).map(label)}),'hm-link');
+      }
+    }
+    if(matches.length>limit)button(listEl,'Показать ещё','chevron-down',()=>{session.ideaLimit=limit+20;draw()},'hm-link');
+  };
+  input.oninput=()=>{session.ideaQuery=input.value;session.ideaLimit=20;draw()};
+  draw();
+}
 function research(root,ctx){
   const bar=node(root,'div','hm-row hm-toolbar');
   node(bar,'h2','hm-sub','Подборки и статьи');
   button(bar,'Новая подборка','plus',()=>ctx.launch('find',{fresh:true}),'hm-accent hm-end');
+  info(root,'Подборка хранит выбранные записи. Нажмите «Подготовить статью», чтобы собрать из них отдельный черновик со ссылками.');
   if(ctx.researchError)info(root,ctx.researchError);
   const items=node(root,'div','hm-cards');
   for(const set of ctx.sets){
@@ -274,7 +343,7 @@ function today(root,ctx,session){
   const left=node(grid,'div','hm-col'),right=node(grid,'div','hm-col');
   todayTasks(left,ctx);
   bookCard(left,ctx,books);
-  const focus=ctx.docs.find(d=>d.path===session.justSaved)||ctx.docs.find(d=>['thought','assessment','quote'].includes(d.meta.kind))
+  const focus=ctx.docs.find(d=>d.path===session.justSaved)||ctx.docs.find(d=>quickKinds.includes(d.meta.kind))
     ||books.find(b=>b.status==='reading'&&b.materials.length)?.doc
     ||books.slice().sort((a,b)=>b.materials.length-a.materials.length).find(b=>b.materials.length)?.doc
     ||books.find(b=>ctx.related(b.doc,1).length)?.doc;
@@ -291,7 +360,7 @@ function today(root,ctx,session){
   projectCard(right,ctx,projects);
   readingDesk(right,ctx);
   const recent=card(left,'Недавние записи','history',()=>ctx.find(''),'Поиск');
-  for(const d of ctx.docs.filter(d=>/(^|\/)home\//.test(d.path)&&!/^Доска - /.test(d.title)).slice(0,5))docRow(recent,d,kind(d),ctx);
+  for(const d of ctx.docs.filter(d=>/(^|\/)home\//.test(d.path)&&!isVocabulary(d)&&!/^Доска - /.test(d.title)).slice(0,5))docRow(recent,d,kind(d),ctx);
   if(ctx.bookError)info(left,ctx.bookError);
   const topics=unique([...ctx.docs.flatMap(d=>list(d.meta.topics).map(label)),...baseTopics]);
   const tags=node(root,'div','hm-row hm-tags');node(tags,'span','','Темы');
@@ -303,13 +372,18 @@ async function context(plugin,session){
   const [docs,tasks,progress,bookProgress,sets]=await Promise.all([plugin.read(),plugin.board.store.list(),
     guard(plugin.wordProgress(),'wordError',{}),guard(readBooks(plugin),'bookError',{}),guard(loadResearch(plugin),'researchError',[])]);
   const ctx={plugin,docs,tasks,progress,bookProgress,sets,...errors,
-    refresh:()=>session.refresh(),go:key=>session.go(key),launch:plugin.launch,
+    refresh:()=>session.refresh(),go:(key,group)=>session.go(key,group),launch:plugin.launch,
     open:doc=>run(()=>{
       const f=plugin.app.vault.getAbstractFileByPath(doc.path);
       if(!f)throw Error('Запись перемещена. Обновите главную.');
       return plugin.open(f,true);
     }),
-    write:initial=>plugin.launch('write',initial?{initial,onSaved:()=>{if(initial.text&&initial.text===session.draft)session.draft='';session.refresh()}}:''),
+    write:initial=>plugin.launch('write',initial?{initial,onSaved:(file,savedKind)=>{
+      if(initial.text&&initial.text===session.draft)session.draft='';
+      if(file)session.justSaved=file.path;
+      if(session.mode==='ideas'&&quickKinds.includes(savedKind))return session.go('ideas',savedKind);
+      session.refresh();
+    }}:''),
     task:defaults=>plugin.board.edit(defaults),journal:type=>plugin.openJournal(type,true),
     find:query=>plugin.launch('find',query||''),related:(doc,n)=>connections(docs,doc,n),
     showConnections:doc=>new Links(ctx,doc).open()};
@@ -348,9 +422,13 @@ class Session {
     root.classList.toggle('hm-inline',inline);
     service.sessions.add(this);
   }
-  go(mode){
+  go(mode,group){
     if(!Object.hasOwn(pages,mode))return;
-    if(this.inline&&mode!=='home')return this.service.open(mode);
+    if(this.inline&&mode!=='home')return this.service.open(mode,group);
+    if(mode==='ideas'){
+      this.ideaGroup=quickKinds.includes(group)||group==='fragments'?group:'thought';
+      this.ideaQuery='';this.ideaLimit=20;
+    }
     this.mode=mode;this.root.scrollTop=0;return this.refresh();
   }
   async refresh(){
@@ -360,7 +438,7 @@ class Session {
     try{
       const ctx=await context(this.service.plugin,this);
       if(!this.alive||seq!==this.seq)return;
-      const focus=root.querySelector('.hm-entry input');
+      const focus=root.querySelector('.hm-entry input')||root.querySelector('.hm-idea-search');
       const typing=focus&&root.ownerDocument.activeElement===focus;
       const caret=typing?[focus.selectionStart,focus.selectionEnd]:null;
       const scroll=root.scrollTop;
@@ -370,12 +448,13 @@ class Session {
       const main=node(page,'div','hm-main');
       root.replaceChildren(page);
       if(this.mode==='home')today(main,ctx,this);
+      else if(this.mode==='ideas')ideas(main,ctx,this);
       else if(this.mode==='week')renderWeek(main,ctx);
       else if(this.mode==='research')research(main,ctx);
       else await renderShelf(main,this.mode,ctx);
       if(!this.alive||seq!==this.seq)return;
       root.scrollTop=scroll;
-      const next=main.querySelector('.hm-entry input');
+      const next=main.querySelector('.hm-entry input')||main.querySelector('.hm-idea-search');
       if(caret&&next){next.focus({preventScroll:true});next.setSelectionRange(...caret)}
     }catch(e){
       if(this.alive&&seq===this.seq){
@@ -405,6 +484,7 @@ class HomeService {
     plugin.registerView(VIEW,leaf=>new HomeView(leaf,this));
     plugin.addRibbonIcon('house','Второй мозг · Главная',()=>run(()=>this.open()));
     plugin.addCommand({id:'home',name:'Открыть главную',callback:()=>run(()=>this.open())});
+    plugin.addCommand({id:'ideas',name:'Открыть мои мысли',callback:()=>run(()=>this.open('ideas'))});
     plugin.addCommand({id:'connections',name:'Показать связи текущей записи',callback:()=>run(async()=>{
       const f=plugin.app.workspace.getActiveFile();
       const ctx=await context(plugin,{go:m=>this.open(m),refresh:()=>this.notify()});
@@ -439,7 +519,7 @@ class HomeService {
     clearTimeout(this.timer);
     this.timer=setTimeout(()=>{for(const s of this.sessions)s.refresh()},340);
   }
-  async open(mode='home'){
+  async open(mode='home',group){
     const w=this.plugin.app.workspace;
     let leaf=w.getLeavesOfType(VIEW)[0];
     if(!leaf){
@@ -447,7 +527,7 @@ class HomeService {
       await leaf.setViewState({type:VIEW,active:true});
     }
     await w.revealLeaf(leaf);
-    await leaf.view.session?.go(mode);
+    await leaf.view.session?.go(mode,group);
   }
 }
 module.exports={HomeService,saveIdea};
