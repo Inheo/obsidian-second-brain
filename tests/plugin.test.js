@@ -27,6 +27,29 @@ function fakeVault(){
   return plugin;
 }
 const date=new Date(2026,11,27,9,7);
+test('Obsidian appends words at the latest file revision and jumps to a term in the dictionary',async()=>{
+  const plugin=fakeVault(),vault=plugin.app.vault;
+  const {wordSet}=require('../src/words');
+  const note=term=>makeNote({kind:'word',term,text:'Место',example:'Встретимся там.',source:'Книга'});
+  const first=await plugin.saveWord(note('Берег'));
+  assert.equal(wordSet(first)[0].path,'Notes/New Words.md');
+  const file=vault.getAbstractFileByPath('Notes/New Words.md');
+  const process=vault.process;
+  vault.process=async(f,fn)=>{f.text+='\nЛес\n  Деревья\n';return process(f,fn)};
+  const docs=await plugin.saveWord(note('Город'));
+  vault.process=process;
+  assert.deepEqual(wordSet(docs).map(c=>c.term),['Берег','Лес','Город']);
+  assert.equal(vault.getMarkdownFiles().length,1);
+  const before=file.text;
+  await assert.rejects(plugin.saveWord(note('  ГОРОД ')),/уже есть/);
+  assert.equal(file.text,before);
+  await vault.create('Notes/home/words/river.md','---\nkind: word\nterm: "Река"\n---\nПоток');
+  await assert.rejects(plugin.saveWord(note('река')),/уже есть/);
+  assert.equal(file.text,before);
+  plugin.app.workspace={getLeaf:()=>({openFile:(f,state)=>f.text.split('\n')[state.eState.line]})};
+  assert.equal(await plugin.openWord(file,'город'),'**Город**');
+  assert.deepEqual(await plugin.wordProgress(),{});
+});
 test('Review saves both grades, resists double scoring and leaves invalid data untouched',async()=>{
   const plugin=fakeVault();
   const a={term:'А'},b={term:'Б'};

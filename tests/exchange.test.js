@@ -97,6 +97,28 @@ test('Two devices exchange Markdown, tasks and progress, without touching unrela
   assert.equal(last.pulled+last.pushed,0);
   assert.equal(git.changes.length,2);
 });
+test('Desktop and phone add to a single dictionary and never replace concurrent entries',async()=>{
+  const {wordEntry,appendWord,wordSet}=require('../src/words');
+  const full='Notes/New Words.md',git=fakeGit({'New Words.md':'Один\n  Первый'});
+  const a=fakeVault(),b=fakeVault();
+  const add=(vault,s)=>vault.put(full,appendWord(vault.files.get(full).text,wordEntry(s,'Текст','Фраза','[[Книга]]')));
+  const terms=v=>wordSet([{path:full,body:v.files.get(full).text}]).map(w=>w.term);
+  const initial=await exchange(a,git,config,{});
+  add(a,'Два');
+  const sent=await exchange(a,git,config,initial.base);
+  const loaded=await exchange(b,git,config,{});
+  add(b,'Три');
+  const back=await exchange(b,git,config,loaded.base);
+  const updated=await exchange(a,git,config,sent.base);
+  assert.deepEqual(terms(a),['Один','Два','Три']);
+  assert.deepEqual([...git.files.keys()],['New Words.md']);
+  add(a,'Четыре');add(b,'Пять');
+  await exchange(b,git,config,back.base);
+  const conflict=await exchange(a,git,config,updated.base);
+  assert.deepEqual(conflict.conflicts.map(c=>c.path),['New Words.md']);
+  assert.equal(terms(a).at(-1),'Четыре');
+  assert.equal(git.files.get('New Words.md'),b.files.get(full).text);
+});
 test('Concurrent edits are not overwritten. Resolution keeps the other copy outside Notes',async()=>{
   const vault=fakeVault(),git=fakeGit({[path]:'до'});
   const {base}=await exchange(vault,git,config,{});

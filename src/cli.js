@@ -6,7 +6,7 @@ const {isUtf8} = require("node:buffer");
 const {makeNote, makeArticle, parseDoc, allowedPath, quickKinds, fold} = require("./core");
 const {search} = require("./search");
 const {enrich, connections} = require("./connections");
-const {wordKey, wordSet} = require("./words");
+const {wordKey, wordSet, appendWord, dictionaryPath} = require("./words");
 const {lanes, makeTask, readTask, changeTask, duplicates, byRank} = require("./tasks");
 
 const taskFields = ["title", "stage", "due", "priority", "topics", "source", "details"];
@@ -133,6 +133,35 @@ function regularFile(file) {
   return stat.isFile() && stat.nlink === 1 && !path.relative(file, fs.realpathSync.native(file));
 }
 
+function saveWord(root, note) {
+  const file = path.join(root, dictionaryPath);
+  const result = {path: path.basename(root) + "/" + dictionaryPath};
+  const key = wordKey(note.term);
+  if (wordSet(scan(root).filter(d => d.meta.kind === "word")).some(c => wordKey(c.term) === key)) {
+    throw new Error("Это слово уже есть в словаре.");
+  }
+  if (!fs.lstatSync(file, {throwIfNoEntry: false})) {
+    fs.writeFileSync(file, note.content, {flag: "wx"});
+    return result;
+  }
+  if (!regularFile(file)) throw new Error("Ожидается обычный файл New Words.md.");
+  const bytes = fs.readFileSync(file);
+  if (!isUtf8(bytes)) throw new Error("Проверьте кодировку New Words.md.");
+  const before = bytes.toString("utf8");
+  const after = appendWord(before, note);
+  // Append just the new entry. Never replace the dictionary with a stale snapshot.
+  const fd = fs.openSync(file, fs.constants.O_RDWR | fs.constants.O_APPEND);
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!regularFile(file) || stat.nlink !== 1 || stat.ino !== fs.statSync(file).ino ||
+        stat.size !== bytes.length || !fs.readFileSync(fd).equals(bytes)) {
+      throw new Error("Словарь изменился. Повторите добавление.");
+    }
+    fs.writeFileSync(fd, after.slice(before.length), "utf8");
+  } finally { fs.closeSync(fd); }
+  return result;
+}
+
 function readBoard(root) {
   const dir = path.join(root, "tasks");
   if (!fs.lstatSync(dir, {throwIfNoEntry: false})) return [];
@@ -231,12 +260,7 @@ function main(args) {
       return create(root, note, true);
     }
     const note = makeNote(quickKinds.includes(input.kind) ? enrich(scan(root),input) : input, new Date(), path.basename(root));
-    if (input.kind === "word") {
-      const key = wordKey(input.term || input.title);
-      if (wordSet(scan(root)).some(card => wordKey(card.term) === key)) {
-        throw new Error("Это слово уже есть в словаре.");
-      }
-    }
+    if (input.kind === "word") return saveWord(root, note);
     return create(root, note, quickKinds.includes(input.kind));
   }
   const hits = search(scan(root), input.query, {related: input.related});

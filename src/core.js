@@ -1,5 +1,6 @@
 'use strict';
 const { articleBody } = require('./draft');
+const { wordEntry } = require('./words');
 
 const kinds = {
   thought: 'Мысль', assessment: 'Моя оценка', quote: 'Цитата',
@@ -62,12 +63,7 @@ function makeNote(input,now=new Date(),base='Notes') {
   const text=String(input.text||'').trim();
   if(kind==='word'){
     const term=two(input.term)||two(input.title);
-    if(!term||!text)throw new Error('Впишите слово и его значение.');
-    const name=cleanName(term);
-    const example=two(input.example);
-    const body=text+(example?'\n\n> Пример · '+example:'');
-    return {path:'home/words/'+name+'.md',
-      content:yaml({kind,created:iso(now),term,aliases:name===term?[]:[term],source:asLink(input.source)},body)};
+    return wordEntry(term,text,two(input.example),asLink(input.source));
   }
   if (quick&&!text) throw new Error('Сначала запишите мысль.');
   if (!quick&&!two(input.title)) throw new Error('Укажите название карточки.');

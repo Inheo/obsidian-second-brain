@@ -5,15 +5,49 @@ const clean = s => String(s ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ')
 const wordKey = term => 'word:' + clean(term).toLowerCase().replace(/ё/g, 'е');
 const lines = body => String(body ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
 const unbold = value => value.trim().replace(/^\*\*(.+)\*\*$/, '$1').trim();
+const dictionaryPath = 'New Words.md';
+const exampleLabel = '  - *Пример* · ';
+const sourceLabel = '  - *Источник* · ';
+
+// Keep the original format readable even on devices running the older plugin:
+// only the term starts in column one. Indent all user-supplied continuation lines.
+function wordEntry(term, meaning, example, source) {
+  term = clean(term);
+  if (!term || !meaning.trim()) throw Error('Впишите слово и его значение.');
+  const rows = ['**' + term + '**', '  - ' + lines(meaning).trim().replace(/\n/g, '\n    ')];
+  if (example) rows.push(exampleLabel + clean(example));
+  if (source) rows.push(sourceLabel + clean(source));
+  return {path: dictionaryPath, term, content: rows.join('\n') + '\n'};
+}
+
+function appendWord(raw, entry) {
+  if (raw.includes('\0')) throw Error('Проверьте кодировку New Words.md.');
+  if (legacyWords(raw).some(item => wordKey(item.term) === wordKey(entry.term))) {
+    throw Error('Это слово уже есть в словаре.');
+  }
+  const nl = raw.includes('\r\n') ? '\r\n' : '\n';
+  const gap = !lines(raw) || /\n[ \t]*\r?\n$/.test(raw) ? '' : raw.endsWith('\n') ? nl : nl + nl;
+  return raw + gap + entry.content.replace(/\n/g, nl);
+}
+
+function wordLine(raw, term) {
+  const key = wordKey(term);
+  return lines(raw).split('\n').findIndex(line => /^\S/.test(line) && wordKey(unbold(line)) === key);
+}
 
 function legacyWords(body) {
   const cards = [];
-  let term = '', definitions = [];
+  let term = '', definitions = [], example = '', source = '', formatted = false;
   function flush() {
-    if (term && definitions.length) cards.push({term, meaning: definitions.join('\n'), example: ''});
+    if (term && definitions.length) cards.push({term, meaning: definitions.join('\n').trim(), example, ...(source ? {source} : {})});
     definitions = [];
+    example = source = '';
   }
   for (const raw of lines(body).split('\n')) {
+    if (formatted && raw.startsWith(exampleLabel)) { example = raw.slice(exampleLabel.length).trim(); continue; }
+    if (formatted && raw.startsWith(sourceLabel)) { source = raw.slice(sourceLabel.length).trim(); continue; }
+    if (formatted && raw.startsWith('  - ')) { definitions.push(raw.slice(4)); continue; }
+    if (formatted && raw.startsWith('    ') && definitions.length) { definitions.push(raw.slice(4)); continue; }
     if (!raw.trim()) continue;
     if (/^\s/u.test(raw)) {
       const meaning = unbold(raw);
@@ -21,6 +55,7 @@ function legacyWords(body) {
     } else {
       flush();
       term = clean(unbold(raw));
+      formatted = /^\*\*.+\*\*\s*$/.test(raw);
     }
   }
   flush();
@@ -36,7 +71,9 @@ function wordSet(docs) {
       const prior = cards.get(key);
       if (prior) {
         prior.meaning = [...new Set((prior.meaning + '\n' + word.meaning).split('\n'))].join('\n');
-      } else cards.set(key, {...word, path: doc.path, source: ''});
+        if (!prior.example) prior.example = word.example;
+        if (!prior.source && word.source) prior.source = word.source;
+      } else cards.set(key, {source: '', ...word, path: doc.path});
     }
   }
   // Отдельная карточка заменяет старое определение в колоде без изменения исходника.
@@ -93,4 +130,4 @@ function rate(card, progress, grade, now = new Date()) {
   return {...progress, [wordKey(card.term)]: {...old, step, due, last, history}};
 }
 
-module.exports = {legacyWords, wordKey, wordSet, dueWords, rate, progressOf};
+module.exports = {dictionaryPath, wordEntry, appendWord, wordLine, legacyWords, wordKey, wordSet, dueWords, rate, progressOf};

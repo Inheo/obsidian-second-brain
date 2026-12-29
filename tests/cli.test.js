@@ -186,13 +186,14 @@ test("A second thought gets its own file, but a second card never overwrites the
   assert.equal(run("search", {query: "1905"}).results[0].path, saved.path);
 });
 
-test("Word cards keep examples and reject normalized duplicates from cards and the old dictionary", t => {
+test("CLI appends to one dictionary without rewriting prior words or creating per-word files", t => {
   const {run, read, inside} = fixture(t);
   const legacy = "lantern\u00a0\n\t**фонарь**\n";
   fs.writeFileSync(inside("New Words.md"), legacy);
   const word = {kind: "word", term: "harbor", text: "гавань", example: "We entered the harbor."};
   const saved = run("add", word);
-  assert.match(saved.path, /^Notes\/home\/words\/.+\.md$/);
+  assert.equal(saved.path, "Notes/New Words.md");
+  assert.ok(read(saved.path).startsWith(legacy));
   assert.match(read(saved.path), /гавань/);
   assert.match(read(saved.path), /We entered the harbor/);
   for (const name of [{term: " HARBOR "}, {title: "Lantern"}]) {
@@ -201,8 +202,45 @@ test("Word cards keep examples and reject normalized duplicates from cards and t
   }
   run("add", {...word, term: "ocean", example: 42}, {fail: true});
   run("add", {...word, term: ["ocean"]}, {fail: true});
-  assert.equal(fs.readdirSync(inside("home/words")).length, 1);
-  assert.equal(fs.readFileSync(inside("New Words.md"), "utf8"), legacy);
+  const first = read(saved.path);
+  assert.equal(run("add", {...word,term:"bay",text:"бухта",source:"Книга"}).path, saved.path);
+  assert.ok(read(saved.path).startsWith(first));
+  assert.ok(!fs.existsSync(inside("home/words")));
+  const {wordSet} = require("../src/words");
+  const cards = wordSet([{path: saved.path, body: read(saved.path)}]);
+  assert.deepEqual(cards.map(x=>x.term), ["lantern","harbor","bay"]);
+  assert.equal(cards[2].source, "[[Книга]]");
+});
+
+test("CLI creates one dictionary, skips standalone duplicates and leaves unsafe files unchanged", t => {
+  const {run,read,inside} = fixture(t);
+  const word = {kind:"word",term:"Порт",text:"Гавань"};
+  fs.mkdirSync(inside("home/words"));
+  fs.writeFileSync(inside("home/words/card.md"), '---\nkind: word\nterm: "Полёт"\n---\nДвижение в воздухе');
+  run("add", {...word,term:"полет"}, {fail:true});
+  assert.ok(!fs.existsSync(inside("New Words.md")));
+  const saved = run("add",word);
+  assert.equal(saved.path,"Notes/New Words.md");
+  assert.match(read(saved.path),/Гавань/);
+  const file=inside("New Words.md");
+  const bytes=Buffer.from([255,254,1,2]);
+  fs.writeFileSync(file,bytes);
+  run("add", word, {fail:true});
+  assert.deepEqual(fs.readFileSync(file),bytes);
+});
+
+test("CLI refuses to append to a hard-linked dictionary", t => {
+  const {run,inside} = fixture(t);
+  const file=inside("New Words.md");
+  const word = {kind:"word",term:"Порт",text:"Гавань"};
+  fs.writeFileSync(file,"Текст");
+  try { fs.linkSync(file,inside("copy.md")); }
+  catch(e) {
+    if (e.code === "EPERM") return t.skip("Sandbox does not permit hard links");
+    throw e;
+  }
+  run("add",word,{fail:true});
+  assert.equal(fs.readFileSync(file,"utf8"),"Текст");
 });
 
 test("Search only prints excerpts. Draft only accepts exact matches from the same query", t => {

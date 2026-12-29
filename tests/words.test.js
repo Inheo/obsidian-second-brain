@@ -7,6 +7,35 @@ const body = '\uFEFFПолёт\u00a0\r\n\t**Раз**\r\n\t**Два**\r\n\r\nГо
 const card = {term: 'Полёт'};
 const now = new Date(2026, 11, 31, 23, 58);
 
+test('A mixed dictionary preserves old text, sources, examples, progress and normalized duplicates',()=>{
+  const {wordEntry,appendWord,wordLine}=require('../src/words');
+  const previous='\uFEFFПервое\r\n\t**Раз**';
+  const extra=wordEntry('Полёт','Строка 1\nСтрока 2','Лёгкий полёт.','[[Путешествие|Книга]]');
+  const raw=appendWord(previous,extra);
+  assert.ok(raw.startsWith(previous+'\r\n\r\n'));
+  assert.ok(!raw.replace(/\r\n/g,'').includes('\n'));
+  assert.equal(wordLine(raw,'полет'),3);
+  assert.equal(wordLine(raw,'забыто'),-1);
+  assert.throws(()=>appendWord(raw,wordEntry('  ПОЛЕТ ','test')),/уже есть/);
+  const cards=wordSet([{path:'New Words.md',body:raw}]);
+  assert.deepEqual(cards[1],{path:'New Words.md',term:'Полёт',meaning:'Строка 1\nСтрока 2',
+    example:'Лёгкий полёт.',source:'[[Путешествие|Книга]]'});
+  const grades=rate(card,{},'good',now);
+  assert.deepEqual(dueWords(cards,grades,now).map(c=>c.term),['Первое']);
+  assert.equal(progressOf(cards[1],grades),progressOf(card,grades));
+});
+
+test('A thousand terms share a single Markdown file and keep a five-card review batch',()=>{
+  const {wordEntry,appendWord}=require('../src/words');
+  const make=i=>wordEntry('Термин '+i,'Смысл '+i,'Пример '+i,'https://example.org/'+i);
+  const raw=Array.from({length:999},(_,i)=>make(i).content).join('\n');
+  const cards=wordSet([{path:'Notes/New Words.md',body:appendWord(raw,make(999))}]);
+  assert.equal(cards.length,1000);
+  assert.equal(new Set(cards.map(c=>c.path)).size,1);
+  assert.equal(cards.at(-1).source,'https://example.org/999');
+  assert.equal(dueWords(cards,{}).length,5);
+});
+
 test('Old words preserve definitions, spaces, CRLF and Unicode variants', () => {
   assert.deepEqual(legacyWords(body), [
     {term:'Полёт', meaning:'Раз\nДва', example:''},

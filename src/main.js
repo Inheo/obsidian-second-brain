@@ -3,7 +3,7 @@ const {Plugin,Modal,Notice,setIcon} = require('obsidian');
 const {kinds,quickKinds,baseTopics,fold,two,unique,list,label,allowedPath,parseDoc,makeNote,makeArticle,journal}=require('./core');
 const {search}=require('./search');
 const {BoardService}=require('./board');
-const {wordKey,wordSet,dueWords,rate,progressOf}=require('./words');
+const {wordKey,wordSet,dueWords,rate,progressOf,dictionaryPath,appendWord,wordLine}=require('./words');
 const {iso}=require('./core');
 const {enrich}=require('./connections');
 const {saveResearch,restore,materials}=require('./research');
@@ -262,12 +262,9 @@ class Brain extends Modal {
     this.wordSave=btn(foot,'Добавить слово',()=>this.guard(async()=>{
       const request={kind:'word',term:term.value,text:meaning.value,example:example.value,source:this.canonical(source.value)};
       const note=makeNote(request);
-      const docs=await this.plugin.read();
-      if(wordSet(docs).some(c=>wordKey(c.term)===wordKey(request.term)))throw new Error('Это слово уже есть в словаре.');
-      const saved=await this.plugin.put(note,false);
+      this.docs=await this.plugin.saveWord(note);
       this.plugin.wordDraft=null;
-      this.docs=[parseDoc(saved.path,note.content),...docs];
-      new Notice('В словаре · '+two(request.term));
+      new Notice('Добавлено в New Words.md · '+note.term);
       if(this.active)await this.study();
     }),'mod-cta','plus');
     term.focus();
@@ -311,7 +308,8 @@ class Brain extends Modal {
         if(card.example)el(face,'div','sb-example',card.example);
         if(card.source)el(face,'div','sb-dim',label(card.source));
         const source=this.app.vault.getAbstractFileByPath(card.path);
-        if(source)btn(face,'Открыть запись',()=>{this.close();this.plugin.open(source,true)},'sb-link','book-open');
+        if(source)btn(face,card.path===this.plugin.base()+dictionaryPath?'К слову в словаре':'Открыть запись',
+          ()=>this.guard(async()=>{await this.plugin.openWord(source,card.term);this.close()}),'sb-link','book-open');
         const actions=el(pane,'div','sb-grades');
         for(const [key,name] of [['again','Не вспомнил'],['good','Вспомнил'],['easy','Легко']]){
           const when=progressOf(card,rate(card,progress,key)).due;
@@ -493,6 +491,29 @@ class SecondBrain extends Plugin {
     this.saving=(this.saving||Promise.resolve()).then(()=>this.saveData?.(this.state))
       .catch(()=>new Notice('Не удалось сохранить локальные настройки.'));
     return this.saving;
+  }
+  async saveWord(note){
+    const vault=this.app.vault,path=this.base()+dictionaryPath;
+    const docs=(await this.read()).filter(doc=>doc.path!==path);
+    if(wordSet(docs).some(card=>wordKey(card.term)===wordKey(note.term)))throw Error('Это слово уже есть в словаре.');
+    const file=vault.getAbstractFileByPath(path);
+    let updated;
+    if(file){
+      await vault.process(file,raw=>{
+        if(file.path!==path)throw Error('Словарь перемещён. Повторите добавление.');
+        return updated=appendWord(raw,note);
+      });
+    }else{
+      if(await vault.adapter.exists(path))throw Error('Дождитесь обновления словаря в Obsidian и повторите попытку.');
+      updated=note.content;
+      await vault.create(path,updated);
+    }
+    return [parseDoc(path,updated),...docs];
+  }
+  async openWord(file,term){
+    if(file.path!==this.base()+dictionaryPath)return this.open(file,true);
+    const line=wordLine(await this.app.vault.cachedRead(file),term);
+    return this.app.workspace.getLeaf('tab').openFile(file,line<0?{}:{eState:{line}});
   }
   async wordProgress(){
     const adapter=this.app.vault.adapter,path=this.base()+'meta/word-review.json';
