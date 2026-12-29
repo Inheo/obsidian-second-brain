@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 const manifest=require('./manifest.json');
 const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8').replace(/\r\n/g,'\n');
 function bundle(){
-  const files=['draft','core','search','words','tasks','board-store','board','connections','research','shelves','recall','storage','home','main'];
+  const files=['draft','core','search','words','tasks','board-store','board','connections','research','shelves','recall','storage','github','exchange','sync','sync-ui','home','main'];
   const sources=files.map(name=>JSON.stringify('./'+name)+':function(module,require){\n'+read('src/'+name+'.js')+'\n}');
   return [
     "'use strict';",
@@ -78,5 +78,5 @@ if(require.main===module){
   else if(action==='--vault'&&arg&&(!flag||flag==='--enable'))console.log(install(path.resolve(arg),flag==='--enable'));
   else throw Error('node install.js build [version] | node install.js --vault <path> [--enable]');
 }
-function styles(){return ['styles.css','home.css','recall.css','shelves.css'].map(read).join('\n')}
+function styles(){return ['styles.css','home.css','recall.css','shelves.css','sync.css'].map(read).join('\n')}
 module.exports={bundle,install,styles,build};

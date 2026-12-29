@@ -9,6 +9,7 @@ const {enrich}=require('./connections');
 const {saveResearch,restore}=require('./research');
 const {HomeService}=require('./home');
 const storage=require('./storage');
+const {setupSync}=require('./sync-ui');
 
 function parseProgress(raw){
   try{
@@ -443,6 +444,7 @@ class SecondBrain extends Plugin {
     }).catch(()=>{this.storageUnavailable=true;new Notice('Не удалось прочитать локальные настройки. Они не будут перезаписаны.')});
     const launch=this.launch=(mode,seed='')=>new Brain(this,mode,seed).open();
     this.home=new HomeService(this);
+    setupSync(this);
     this.home.setup();
     this.addCommand({id:'selected-quote',name:'Цитата из выделения и моя оценка',editorCallback:(editor,view)=>{
       const text=editor.getSelection().trim();
@@ -494,7 +496,10 @@ class SecondBrain extends Plugin {
     else throw new Error('Дождитесь обновления словаря в Obsidian и повторите попытку.');
     return updated;
   }
-  base(){return storage.base(this.app.vault)}
+  base(){
+    if(this.sync?.state.config&&this.app.vault.getAbstractFileByPath('Notes'))return 'Notes/';
+    return storage.base(this.app.vault);
+  }
   async read(){
     const root=this.base(),vault=this.app.vault;
     const files=vault.getMarkdownFiles().filter(f=>f.path.startsWith(root)&&allowedPath(f.path.slice(root.length)))

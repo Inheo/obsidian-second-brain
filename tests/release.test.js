@@ -76,5 +76,7 @@ test('Release matches the desktop installation and runs with Obsidian alone',t=>
   const styles=fs.readFileSync(path.join(out,'styles.css'),'utf8');
   assert.match(styles,/ib-touch-stage/);
   assert.match(styles,/hm-welcome/);
-  assert.doesNotMatch(source,/\b(?:fetch|requestUrl|XMLHttpRequest|process\.env|child_process)\b/);
+  assert.doesNotMatch(source,/\b(?:fetch|XMLHttpRequest|process\.env|child_process)\b/);
+  assert.match(source,/requestUrl/);
+  assert.match(styles,/gs-sync/);
 });

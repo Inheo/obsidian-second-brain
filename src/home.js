@@ -55,6 +55,7 @@ function welcome(session){
   node(page,'h1','hm-title','Второй мозг');
   node(page,'p','hm-info','Заметки, книги и задачи хранятся в файлах на этом устройстве.');
   const existing=card(page,'Уже есть записи','folder-sync');
+  if(plugin.sync)button(existing,'Подключить GitHub','github',plugin.sync.open,'hm-accent');
   info(existing,'Дождитесь загрузки папки Notes на это устройство. Можно также открыть хранилище с папками home и meta/template в корне.');
   const status=node(existing,'div','hm-info');
   status.setAttribute('role','status');
@@ -332,6 +333,7 @@ function header(root,ctx,session){
     options.setAttribute('aria-pressed',String(!!ctx.plugin.state.start));
   }
   button(top,'Мои задачи','kanban',()=>ctx.plugin.board.open(),'hm-link hm-kanban');
+  if(ctx.plugin.sync&&!session.inline)ctx.plugin.sync.button(top,session);
   const nav=node(root,'nav','hm-row hm-nav');
   for(const [key,[name,svg]] of Object.entries(pages)){
     const b=button(nav,name,svg,()=>session.go(key),'hm-link');
@@ -383,7 +385,7 @@ class Session {
       }
     }
   }
-  end(){this.alive=false;clearTimeout(this.timer);this.service.sessions.delete(this)}
+  end(){this.alive=false;clearTimeout(this.timer);this.stopSync?.();this.service.sessions.delete(this)}
 }
 class HomeView extends ItemView {
   constructor(leaf,service){super(leaf);this.service=service}

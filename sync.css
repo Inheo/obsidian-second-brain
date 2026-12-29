@@ -1,0 +1,23 @@
+.modal.gs-modal{width:min(510px,96vw);max-height:90dvh;padding:20px}
+.gs-sync{font:var(--font-ui-medium)/1.48 var(--font-interface);color:var(--text-normal);overflow-y:auto;overflow-wrap:anywhere;padding:3px}
+.gs-sync,.gs-sync .gs-stack,.gs-sync .gs-panel,.gs-sync .gs-label{display:flex;flex-direction:column;gap:12px}
+.gs-sync>*{flex-shrink:0}
+.gs-sync .gs-panel{padding:16px;border:1px solid var(--background-modifier-border);border-radius:16px;background:var(--background-primary)}
+.gs-sync .gs-panel h3{margin:0;font-size:var(--font-ui-large);font-weight:620;letter-spacing:-.02em}
+.gs-sync .gs-note{margin:0;font-size:var(--font-ui-medium);color:var(--text-muted)}
+.gs-sync .gs-label{gap:5px;font-size:var(--font-ui-small);font-weight:550}
+.gs-sync .gs-label :is(select,input){width:100%;margin:0;font-size:16px;height:42px;border-radius:8px}
+.gs-sync .gs-row{display:flex;flex-wrap:wrap;gap:8px}
+.gs-sync button{display:inline-flex;align-items:center;justify-content:center;max-width:100%;height:auto;min-height:40px;padding:8px 13px;border-radius:9px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.gs-sync .gs-row button{flex-grow:1}
+.gs-sync summary,.gs-sync a{cursor:pointer;color:var(--text-accent);font-weight:520}
+.gs-sync details>*+*{display:block;margin-top:10px}
+.gs-sync .gs-code{display:block;text-align:center;padding:15px 4px;user-select:all;-webkit-user-select:all;letter-spacing:.08em;font:bold 24px/1.5 var(--font-monospace);border-radius:10px;background:var(--background-secondary)}
+.gs-sync .gs-files,.gs-sync pre{overflow:auto;max-height:30vh;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--background-secondary);padding:10px;border-radius:8px;font-size:var(--font-ui-small);user-select:text;-webkit-user-select:text}
+.gs-sync .gs-files>div+div{margin-top:5px}
+.hm-root .gs-status::before{content:'';height:8px;width:8px;flex:none;border-radius:50%;background:var(--text-faint)}
+.hm-root .gs-status.gs-ok::before{background:var(--color-green)}
+.hm-root .gs-status.gs-alert::before{background:var(--color-orange)}
+.gs-sync .gs-alert{color:var(--text-error)}
+@media(pointer:coarse){.gs-sync button{min-height:44px}.gs-sync .gs-panel{padding:13px}.gs-sync select{appearance:auto}}
+@container(max-width:515px){.hm-root button.hm-btn.gs-status{flex:1 0 100%;min-height:32px;justify-content:flex-start;padding:4px 8px}}
