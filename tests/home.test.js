@@ -337,3 +337,88 @@ test('Corrupt optional progress never blocks capture and late async reads cannot
   assert.equal(session.mode,'week');
   assert.equal(h.calls.length,0);
 });
+
+test('Latest five thoughts are separate from recall and open their own topic or note on the map',async t=>{
+  const docs=Array.from({length:6},(_,i)=>note('Заметка '+i,'thought','Описание номер '+i,{
+    created:'2021-08-0'+(i+1),topics:['География']
+  }));
+  const latest=note('Летняя поездка','thought','План на выходные',{created:iso(new Date()),topics:['География']});
+  const book=note('Горные тропы','book','',{topics:['География'],author:'Татьяна Смирнова'});
+  const h=mock(t,[...docs,latest,book,thought]);
+  await h.commands.home();
+  const root=h.leaves[0].view.contentEl;
+  const recent=root.querySelector('.hm-latest');
+  assert.equal(recent.querySelectorAll('.hm-latest-row').length,5);
+  assert.match(recent.querySelector('.hm-latest-title').textContent,/Летняя поездка.*План на выходные/);
+  assert.doesNotMatch(recent.textContent,/Заметка [01]|Прошлое мнение/);
+  assert.equal(root.querySelector('.rc-title').textContent,'Вспомнить');
+  assert.doesNotMatch(root.querySelector('.rc-card').textContent,/Летняя поездка/);
+  await button(recent,'На карте · Летняя поездка').onclick();
+  assert.equal(root.querySelector('.km-title').textContent,latest.title);
+  assert.match(root.querySelector('.km-side').textContent,/Ещё по этим темам/);
+  await button(root,'Открыть запись').onclick();
+  assert.deepEqual(h.calls.at(-1),['open',latest,true]);
+  await button(root,'География').onclick();
+  assert.equal(root.querySelector('.km-title').textContent,'География');
+  assert.equal(root.querySelectorAll('.km-leaf').length,6);
+  await button(root,'Следующая страница').onclick();
+  assert.equal(root.querySelectorAll('.km-leaf').length,2);
+  await button(root,'Мысль по теме').onclick();
+  assert.deepEqual(h.calls.at(-1)[1].initial,{kind:'thought',topics:['География']});
+  await button(root,'Назад по карте').onclick();
+  assert.equal(root.querySelector('.km-title').textContent,latest.title);
+  await button(root,'Сегодня').onclick();
+  await button(root,'Тема на карте · География').onclick();
+  assert.equal(root.querySelector('.km-title').textContent,'География');
+  assert.deepEqual(h.messages,[]);
+});
+
+test('Map command, overview, filters, service opt-in, author search and zoom run without writes',async t=>{
+  const book=note('Прогулки','book','',{topics:['География'],author:'Татьяна Смирнова'});
+  const idea=note('Осень','thought','Увидеть вулкан',{topics:['География']});
+  const h=mock(t,[book,idea,parseDoc('Notes/New Words.md','Aurora')]);
+  h.plugin.app.vault.getMarkdownFiles=()=>[{path:'Notes/AGENTS.md',basename:'AGENTS'},{path:'Other/AGENTS.md'}];
+  await h.commands.map();
+  const root=h.leaves[0].view.contentEl;
+  assert.equal(root.querySelector('.km-title').textContent,idea.title);
+  await button(root,'Вся карта').onclick();
+  assert.equal(root.querySelectorAll('.km-point').length,3);
+  assert.doesNotMatch(root.textContent,/New Words|AGENTS/);
+  await button(root,'Книги · 1').onclick();
+  assert.equal(root.querySelectorAll('.km-point').length,1);
+  await button(root,'Фильтры').onclick();
+  const check=root.querySelector('.km-services input');
+  check.checked=true;check.onchange();
+  assert.equal(root.querySelectorAll('.km-point').length,5);
+  assert.match(root.textContent,/New Words/);
+  assert.match(root.textContent,/AGENTS/);
+  assert.doesNotMatch(root.textContent,/Aurora/);
+  const field=root.querySelector('.km-input');
+  field.value='Смирнова';field.oninput();
+  await button(root.querySelector('.km-results'),'В центр · Прогулки').onclick();
+  assert.equal(root.querySelector('.km-title').textContent,book.title);
+  await button(root,'Увеличить').onclick();
+  await button(root,'Вписать карту').onclick();
+  assert.equal(root.querySelectorAll('.km-leaf').length,1);
+  assert.deepEqual(h.calls,[]);assert.deepEqual(h.messages,[]);
+});
+
+test('Empty map offers capture and paged overview keeps all records searchable',async t=>{
+  const docs=[],h=mock(t,docs);
+  await h.commands.map();
+  const root=h.leaves[0].view.contentEl;
+  await button(root,'Записать мысль').onclick();
+  assert.equal(h.calls.at(-1)[1].initial.kind,'thought');
+  for(let i=0;i<38;i++)docs.push(note('Этюд '+i,'thought'));
+  await h.commands.map();
+  await button(root,'Вся карта').onclick();
+  assert.equal(root.querySelectorAll('.km-point').length,36);
+  await button(root,'Следующая страница').onclick();
+  assert.equal(root.querySelectorAll('.km-point').length,2);
+  const field=root.querySelector('.km-input');
+  field.value='Этюд 18';field.oninput();field.onkeydown({...event,key:'Enter'});
+  assert.equal(root.querySelector('.km-title').textContent,'Этюд 18');
+  await button(root,'Назад по карте').onclick();
+  assert.equal(root.querySelectorAll('.km-point').length,2);
+  assert.deepEqual(h.messages,[]);
+});

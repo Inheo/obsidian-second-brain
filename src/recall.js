@@ -182,7 +182,7 @@ function showHistory(doc,ctx){
 }
 function renderRecall(root,ctx){
   const area=el(root,'section','rc-card');
-  area.setAttribute('aria-label','Из прошлых записей');
+  area.setAttribute('aria-label','Вспомнить');
   const now=new Date(),cards=rotation(ctx.docs,now),session=local(ctx);
   let index=session.day===iso(now)?cards.findIndex(c=>c.doc.path===session.path):0;
   if(index<0)index=0;
@@ -190,19 +190,18 @@ function renderRecall(root,ctx){
     area.replaceChildren();
     const bar=el(area,'div','rc-row rc-head');
     icon(bar,'history');
+    el(bar,'div','rc-title','Вспомнить');
     if(!cards.length){
-      el(bar,'div','rc-title','Из прошлых записей');
       el(area,'div','rc-copy','Здесь каждый день будет появляться одна из прошлых записей. Сохраните мысль сегодня, чтобы завтра к ней вернуться.');
       button(area,'Записать мысль','feather',()=>ctx.write({kind:'thought'}),'rc-accent');
       return;
     }
     const {doc,text,idea}=cards[index];
     const group=idea||doc.meta.kind==='quote'?doc.meta.kind:'fragments';
-    el(bar,'div','rc-title',originTitle(doc));
     session.path=doc.path;session.day=iso(now);
     if(cards.length>1)button(bar,'Ещё','shuffle',()=>{index=(index+1)%cards.length;draw()},'rc-next');
     const info=el(area,'div','rc-row rc-info');
-    el(info,'span','','Оригинал');
+    el(info,'span','',originTitle(doc));
     const source=button(info,trim(name(doc),58),'arrow-up-right',()=>ctx.open(doc),'rc-origin');
     source.title=doc.path;
     if(created(doc))el(info,'span','','· '+format(created(doc),true));
@@ -211,14 +210,15 @@ function renderRecall(root,ctx){
     copy.setAttribute('aria-live','polite');
     const about=el(area,'details','rc-about');
     el(about,'summary','','Откуда этот текст?');
-    el(about,'div','','Каждый день здесь появляется фрагмент старой записи. Сначала идут ваши мысли и оценки, затем цитаты, книги и конспекты.');
+    el(about,'div','','Здесь только прошлые записи. Сегодняшние мысли появятся здесь с завтрашнего дня. Все свои записи можно сразу найти во вкладке «Мысли».');
     button(about,doc.path,'file-text',()=>ctx.open(doc),'rc-origin');
     button(about,({thought:'Все мои мысли',assessment:'Все мои оценки',quote:'Все цитаты',fragments:'Все фрагменты'})[group],
       'list',()=>ctx.go('ideas',group),'rc-accent');
     const entries=history(ctx.docs,doc);
     const done=entries.some(d=>d.meta.recall&&created(d)===iso(now));
     const links=el(area,'div','rc-row rc-links');
-    button(links,'Связи','network',()=>ctx.showConnections(doc),'rc-accent');
+    button(links,'На карте','network',()=>ctx.go('map',doc.path),'rc-accent');
+    button(links,'Связи','git-fork',()=>ctx.showConnections(doc),'rc-accent');
     button(links,'История'+(entries.length?' · '+entries.length:''),done?'check-circle-2':'clock',()=>showHistory(doc,ctx));
     const answers=el(area,'div','rc-row rc-answers');
     if(idea){

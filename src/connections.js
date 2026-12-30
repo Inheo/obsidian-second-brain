@@ -11,6 +11,7 @@ const visible = d => !!d?.title && allowedPath(d.path) &&
   !['word','day','week','task','kanban'].includes(d.meta?.kind) && !d.meta?.['kanban-plugin'];
 const words = s => (fold(s).normalize('NFC').match(/[\p{L}\p{N}]+(?:\+\+|#)?/gu)||[]).map(stem);
 const skipCode = s => String(s||'').replace(/^[ \t]*(\x60{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1[ \t]*$|(?![\s\S]))/gm,' ')
+  .replace(/%%[\s\S]*?%%|<!--[\s\S]*?-->/g,' ')
   .replace(/\x60[^\x60\n]*\x60|https?:\/\/\S+/gi,' ');
 const prose = s => skipCode(s).replace(/!?\[\[[^\]\n]*\]\]|!?\[[^\]\n]*\]\([^)\n]*\)/g,'\n');
 const tagName = value => {
@@ -20,13 +21,21 @@ const tagName = value => {
 function content(doc){
   return prose(doc.body).replace(/^\s*[-*]\s*(?:Автор[ы]?|Название|Начато|Закончено|Оценка|Издательство|Страниц|Статус)\s*:.*$/gim,'');
 }
-function topics(doc){
-  const tags=[...content(doc).matchAll(/(?:^|\s)#([\p{L}][\p{L}\p{N}_/-]*)/gu)].map(m=>m[1]);
-  if(/\/wiki\/finance\//i.test(doc.path||''))tags.push('Финансы');
-  if(/\/wiki\/history book\//i.test(doc.path||''))tags.push('История');
-  return unique([...list(doc.meta?.topics),...list(doc.meta?.tags),...tags].map(tagName))
-    .filter(s=>/\p{L}/u.test(s)&&s.length<=60);
+function topicSources(doc){
+  const found=new Map();
+  function add(raw,reason){
+    const name=tagName(raw);
+    if(!/\p{L}/u.test(name)||name.length>60||found.has(fold(name)))return;
+    found.set(fold(name),{name,reason,raw});
+  }
+  for(const name of list(doc.meta?.topics))add(name,'Тема записи');
+  for(const tag of list(doc.meta?.tags))add(tag,'Метка #'+tag.replace(/^#/,''));
+  for(const [,tag] of content(doc).matchAll(/(?:^|\s)#([\p{L}][\p{L}\p{N}_/-]*)/gu))add(tag,'Метка #'+tag);
+  if(/\/wiki\/finance\//i.test(doc.path||''))add('Финансы','Раздел книг · Финансы');
+  if(/\/wiki\/history book\//i.test(doc.path||''))add('История','Раздел книг · История');
+  return [...found.values()];
 }
+const topics=doc=>topicSources(doc).map(t=>t.name);
 
 // Both the literal name and its inflected form must refer to one card.
 // A collision stays ambiguous even if one of the files appears later in the vault.
@@ -172,4 +181,4 @@ function connections(docs,doc,limit=5){
     String(b.doc.meta?.created||'').localeCompare(String(a.doc.meta?.created||''))||
     a.doc.path.localeCompare(b.doc.path,'ru')).slice(0,limit).map(({doc,reason})=>({doc,reason}));
 }
-module.exports={enrich,connections};
+module.exports={enrich,connections,visible,catalog,topicSources,topics,tagName,skipCode};
